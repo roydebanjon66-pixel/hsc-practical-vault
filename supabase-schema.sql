@@ -14,12 +14,14 @@ create table if not exists public.promo_codes (
   session_token_hash text null unique,
   buyer_name text null,
   device_hash text null,
+  reclaim_count integer not null default 0,
   created_at timestamptz not null default now()
 );
 
 -- Safe migration if upgrading an existing promo_codes table
 alter table public.promo_codes add column if not exists buyer_name text null;
 alter table public.promo_codes add column if not exists device_hash text null;
+alter table public.promo_codes add column if not exists reclaim_count integer not null default 0;
 
 create index if not exists idx_promo_codes_code
   on public.promo_codes (code);
@@ -47,10 +49,12 @@ grant all privileges on table public.rate_limits to service_role;
 revoke all on table public.promo_codes from anon, authenticated;
 revoke all on table public.rate_limits from anon, authenticated;
 
--- 3. Atomic single-use claim RPC:
---    UPDATE ... WHERE code = $1 AND is_used = false RETURNING
---    Binds buyer_name, hashed session token, and hashed device lock in one statement.
+-- 3. Atomic single-use claim & Single Active Session self re-login RPC:
+--    1) Unused code -> claims it and sets reclaim_count = 0.
+--    2) Already-used code + matching buyer_name + reclaim_count < 3 ->
+--       overwrites token/device hash (logs out old browser) & increments reclaim_count.
 drop function if exists public.claim_promo_code(text, text);
+drop function if exists public.claim_promo_code(text, text, text, text);
 create or replace function public.claim_promo_code(
   p_code text,
   p_token_hash text,
@@ -61,6 +65,7 @@ returns table (
   claimed_id uuid,
   claimed_code text,
   claimed_buyer_name text,
+  reclaims_used integer,
   status text
 )
 language plpgsql
@@ -71,31 +76,61 @@ declare
   v_code text;
   v_buyer text;
   v_used boolean;
+  v_reclaims integer;
+  v_norm_input text := lower(regexp_replace(trim(coalesce(p_buyer_name, '')), '\s+', ' ', 'g'));
 begin
+  -- First-time atomic claim
   update public.promo_codes
   set
     is_used = true,
     used_at = now(),
     session_token_hash = p_token_hash,
     buyer_name = p_buyer_name,
-    device_hash = p_device_hash
+    device_hash = p_device_hash,
+    reclaim_count = 0
   where code = p_code
     and is_used = false
-  returning id, code, buyer_name into v_id, v_code, v_buyer;
+  returning id, code, buyer_name, reclaim_count
+  into v_id, v_code, v_buyer, v_reclaims;
 
   if v_id is not null then
-    return query select v_id, v_code, v_buyer, 'CLAIMED'::text;
+    return query select v_id, v_code, v_buyer, v_reclaims, 'CLAIMED'::text;
     return;
   end if;
 
-  select id, is_used into v_id, v_used
+  -- Self re-login for the same buyer on a new phone/browser (single active session)
+  update public.promo_codes
+  set
+    session_token_hash = p_token_hash,
+    device_hash = p_device_hash,
+    reclaim_count = reclaim_count + 1
+  where code = p_code
+    and is_used = true
+    and lower(regexp_replace(trim(coalesce(buyer_name, '')), '\s+', ' ', 'g')) = v_norm_input
+    and reclaim_count < 3
+  returning id, code, buyer_name, reclaim_count
+  into v_id, v_code, v_buyer, v_reclaims;
+
+  if v_id is not null then
+    return query select v_id, v_code, v_buyer, v_reclaims, 'RECLAIMED'::text;
+    return;
+  end if;
+
+  select id, is_used, buyer_name, reclaim_count
+  into v_id, v_used, v_buyer, v_reclaims
   from public.promo_codes
   where code = p_code;
 
-  if v_id is not null and v_used = true then
-    return query select null::uuid, null::text, null::text, 'ALREADY_USED'::text;
+  if v_id is null then
+    return query select null::uuid, null::text, null::text, 0, 'INVALID'::text;
+  elsif v_used = true
+    and lower(regexp_replace(trim(coalesce(v_buyer, '')), '\s+', ' ', 'g')) = v_norm_input
+    and coalesce(v_reclaims, 0) >= 3 then
+    return query select null::uuid, null::text, null::text, coalesce(v_reclaims, 3), 'SWITCH_LIMIT'::text;
+  elsif v_used = true then
+    return query select null::uuid, null::text, null::text, coalesce(v_reclaims, 0), 'ALREADY_USED'::text;
   else
-    return query select null::uuid, null::text, null::text, 'INVALID'::text;
+    return query select null::uuid, null::text, null::text, 0, 'INVALID'::text;
   end if;
 end;
 $$;

@@ -33,7 +33,7 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml'
 };
 
-const usedCodes = new Set();
+const claimedCodes = new Map(); // code -> { buyerName, tokenHash, reclaimCount }
 const sessionsByHash = new Map();
 const signedAssets = new Map();
 const ipAttempts = new Map();
@@ -106,24 +106,48 @@ const server = http.createServer(async (req, res) => {
       if (!deviceId || deviceId.length < 8) {
         return sendJson(res, 400, { success: false, message: 'DEVICE SIGNATURE MISSING!' });
       }
-      if (usedCodes.has(code)) return sendJson(res, 409, { success: false, message: 'CODE ALREADY USED!' });
       if (!DEMO_CODES.has(code)) return sendJson(res, 404, { success: false, message: 'INVALID PROMO CODE!' });
 
-      usedCodes.add(code);
+      const existing = claimedCodes.get(code);
+      const normName = buyerName.toLowerCase();
+      if (existing) {
+        if (existing.buyerName.toLowerCase() !== normName) {
+          return sendJson(res, 409, {
+            success: false,
+            message: 'CODE ALREADY USED! USE ORIGINAL NAME TO RE-LOGIN.'
+          });
+        }
+        if (existing.reclaimCount >= 3) {
+          return sendJson(res, 409, {
+            success: false,
+            message: 'MAX DEVICE SWITCHES REACHED! CONTACT ROY.'
+          });
+        }
+        sessionsByHash.delete(existing.tokenHash);
+      }
+
       const rawToken = crypto.randomBytes(32).toString('hex');
-      sessionsByHash.set(sha256(rawToken), {
+      const tokenHash = sha256(rawToken);
+      const reclaimCount = existing ? existing.reclaimCount + 1 : 0;
+      const canonicalName = existing ? existing.buyerName : buyerName;
+      claimedCodes.set(code, { buyerName: canonicalName, tokenHash, reclaimCount });
+      sessionsByHash.set(tokenHash, {
         codeLast4: code.slice(-4),
-        buyerName,
+        buyerName: canonicalName,
         deviceHash: sha256(deviceId),
         usedAt: new Date().toISOString()
       });
 
       return sendJson(res, 200, {
         success: true,
+        reclaimed: Boolean(existing),
+        switchesRemaining: Math.max(0, 3 - reclaimCount),
         token: rawToken,
         codeLast4: code.slice(-4),
-        buyerName,
-        message: 'ACCESS GRANTED! VAULT UNLOCKED.'
+        buyerName: canonicalName,
+        message: existing
+          ? 'WELCOME BACK! PREVIOUS SESSION CLOSED.'
+          : 'ACCESS GRANTED! VAULT UNLOCKED.'
       });
     } catch {
       return sendJson(res, 400, { success: false, message: 'INVALID REQUEST PAYLOAD' });

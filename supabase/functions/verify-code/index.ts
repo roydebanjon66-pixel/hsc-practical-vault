@@ -87,18 +87,34 @@ Deno.serve(async (req: Request) => {
     }
 
     const result = Array.isArray(claimRows) ? claimRows[0] : claimRows;
-    if (result?.status === 'CLAIMED' && result.claimed_code) {
+    if ((result?.status === 'CLAIMED' || result?.status === 'RECLAIMED') && result.claimed_code) {
+      const reclaimsUsed = Number(result.reclaims_used || 0);
+      const isReclaim = result.status === 'RECLAIMED';
       return jsonResponse({
         success: true,
+        reclaimed: isReclaim,
+        switchesRemaining: Math.max(0, 3 - reclaimsUsed),
         token: rawToken,
         codeLast4: String(result.claimed_code).slice(-4),
         buyerName: String(result.claimed_buyer_name || buyerName),
-        message: 'ACCESS GRANTED! VAULT UNLOCKED.'
+        message: isReclaim
+          ? 'WELCOME BACK! PREVIOUS SESSION CLOSED.'
+          : 'ACCESS GRANTED! VAULT UNLOCKED.'
       });
     }
 
+    if (result?.status === 'SWITCH_LIMIT') {
+      return jsonResponse(
+        { success: false, message: 'MAX DEVICE SWITCHES REACHED! CONTACT ROY.' },
+        409
+      );
+    }
+
     if (result?.status === 'ALREADY_USED') {
-      return jsonResponse({ success: false, message: 'CODE ALREADY USED!' }, 409);
+      return jsonResponse(
+        { success: false, message: 'CODE ALREADY USED! USE ORIGINAL NAME TO RE-LOGIN.' },
+        409
+      );
     }
 
     return jsonResponse({ success: false, message: 'INVALID PROMO CODE!' }, 404);

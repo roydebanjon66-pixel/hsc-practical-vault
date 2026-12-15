@@ -676,6 +676,42 @@ body {
 .gate-feedback.is-error { color: #b91c1c; }
 .gate-feedback.is-success { color: #047857; }
 
+.inapp-browser-banner[hidden] {
+  display: none;
+}
+
+.inapp-browser-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  background: var(--pastel-yellow);
+  border: var(--border-ink);
+  box-shadow: 3px 3px 0px var(--ink);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.inapp-banner-text {
+  flex: 1 1 220px;
+  color: var(--ink);
+}
+
+.inapp-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.arcade-btn-mini {
+  min-height: 44px;
+  padding: 8px 12px;
+  font-size: 11px;
+}
+
 .gate-info-grid {
   margin-top: 18px;
   display: grid;

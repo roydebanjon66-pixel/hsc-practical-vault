@@ -41,8 +41,8 @@ Deno.serve(async (req: Request) => {
           success: false,
           valid: false,
           message: session.mismatch
-            ? 'DEVICE MISMATCH! LOCKED TO ORIGINAL DEVICE.'
-            : 'SESSION EXPIRED OR INVALID'
+            ? 'DEVICE MISMATCH! RE-ENTER YOUR NAME & CODE TO SWITCH.'
+            : 'SESSION MOVED OR EXPIRED! RE-ENTER YOUR NAME & CODE.'
         },
         401
       );

@@ -57,9 +57,11 @@
       }
       safeStore.set(STORAGE_DEVICE_KEY, key);
     }
+    const sw = window.screen?.width || 0;
+    const sh = window.screen?.height || 0;
     const traits = [
       navigator.platform || 'na',
-      `${window.screen?.width || 0}x${window.screen?.height || 0}`,
+      `${Math.min(sw, sh)}x${Math.max(sw, sh)}`,
       navigator.language || 'en',
       String(navigator.hardwareConcurrency || 0)
     ].join('|');
@@ -78,16 +80,20 @@
     return headers;
   }
 
+  const memoryStore = new Map();
+
   const safeStore = {
     get(key, fallback = null) {
       try {
         const val = window.localStorage.getItem(key);
-        return val !== null ? val : fallback;
+        if (val !== null) return val;
       } catch {
-        return fallback;
+        // Ignore storage restrictions safely
       }
+      return memoryStore.has(key) ? memoryStore.get(key) : fallback;
     },
     set(key, val) {
+      memoryStore.set(key, String(val));
       try {
         window.localStorage.setItem(key, val);
       } catch {
@@ -95,6 +101,7 @@
       }
     },
     remove(key) {
+      memoryStore.delete(key);
       try {
         window.localStorage.removeItem(key);
       } catch {
@@ -135,6 +142,9 @@
   const viewKhata = document.getElementById('view-khata');
 
   const gateCard = document.getElementById('gate-card');
+  const inappBanner = document.getElementById('inapp-browser-banner');
+  const inappCopyBtn = document.getElementById('inapp-copy-btn');
+  const inappDismissBtn = document.getElementById('inapp-dismiss-btn');
   const promoForm = document.getElementById('promo-form');
   const buyerNameInput = document.getElementById('buyer-name-input');
   const slot1 = document.getElementById('slot-1');
@@ -519,7 +529,7 @@
         safeStore.remove(STORAGE_BUYER_NAME_KEY);
         resetDefaultTint();
         showView(viewGate, 'LOCKED');
-        if (data.message && data.message.includes('DEVICE MISMATCH')) {
+        if (data.message && (data.message.includes('DEVICE MISMATCH') || data.message.includes('SESSION'))) {
           setGateFeedback(data.message, true);
         }
       }
@@ -1290,7 +1300,7 @@
     promoForm.addEventListener('submit', handlePromoSubmit);
 
     lockVaultBtn.addEventListener('click', () => {
-      if (!window.confirm('Reset local session? Note: Redeemed single-use codes cannot be reused unless reset by admin.')) {
+      if (!window.confirm('Log out on this browser? You can re-enter your same Name + Code (up to 3 switches) on Chrome or another device.')) {
         return;
       }
       safeStore.remove(STORAGE_TOKEN_KEY);
@@ -1493,7 +1503,35 @@
     });
   }
 
+  function initInAppBrowserHint() {
+    if (!inappBanner) return;
+    const ua = navigator.userAgent || '';
+    const isInApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|WhatsApp/i.test(ua);
+    if (!isInApp) return;
+
+    inappBanner.hidden = false;
+    inappCopyBtn?.addEventListener('click', async () => {
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(window.location.href);
+        } else {
+          window.prompt('Copy this link and open it in Chrome:', window.location.href);
+        }
+        if (inappCopyBtn) inappCopyBtn.textContent = 'COPIED!';
+        window.setTimeout(() => {
+          if (inappCopyBtn) inappCopyBtn.textContent = 'COPY LINK';
+        }, 2000);
+      } catch {
+        window.prompt('Copy this link and open it in Chrome:', window.location.href);
+      }
+    });
+    inappDismissBtn?.addEventListener('click', () => {
+      inappBanner.hidden = true;
+    });
+  }
+
   updateWatermarkOverlay(state.codeLast4, state.buyerName);
+  initInAppBrowserHint();
   installContentDeterrents();
   bindEvents();
   checkExistingSession();

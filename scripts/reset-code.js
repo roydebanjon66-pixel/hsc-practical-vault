@@ -46,7 +46,8 @@ async function main() {
       used_at: null,
       session_token_hash: null,
       buyer_name: null,
-      device_hash: null
+      device_hash: null,
+      reclaim_count: 0
     })
     .eq('code', normalizedCode)
     .select('id, code, is_used')
