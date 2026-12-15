@@ -87,6 +87,18 @@ Deno.serve(async (req: Request) => {
     }
 
     const result = Array.isArray(claimRows) ? claimRows[0] : claimRows;
+    if (result?.status === 'OWNER' && result.claimed_code) {
+      return jsonResponse({
+        success: true,
+        isOwner: true,
+        reclaimed: false,
+        token: rawToken,
+        codeLast4: String(result.claimed_code).slice(-4),
+        buyerName: String(result.claimed_buyer_name || buyerName),
+        message: 'OWNER ACCESS GRANTED! PERMANENT UNLOCK.'
+      });
+    }
+
     if ((result?.status === 'CLAIMED' || result?.status === 'RECLAIMED') && result.claimed_code) {
       const reclaimsUsed = Number(result.reclaims_used || 0);
       const isReclaim = result.status === 'RECLAIMED';

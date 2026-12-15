@@ -15,6 +15,7 @@ create table if not exists public.promo_codes (
   buyer_name text null,
   device_hash text null,
   reclaim_count integer not null default 0,
+  is_owner boolean not null default false,
   created_at timestamptz not null default now()
 );
 
@@ -22,6 +23,7 @@ create table if not exists public.promo_codes (
 alter table public.promo_codes add column if not exists buyer_name text null;
 alter table public.promo_codes add column if not exists device_hash text null;
 alter table public.promo_codes add column if not exists reclaim_count integer not null default 0;
+alter table public.promo_codes add column if not exists is_owner boolean not null default false;
 
 create index if not exists idx_promo_codes_code
   on public.promo_codes (code);
@@ -38,16 +40,27 @@ create table if not exists public.rate_limits (
   blocked_until timestamptz null
 );
 
+-- 2b. Multi-device permanent sessions for owner master code (anytime, anywhere)
+create table if not exists public.owner_sessions (
+  token_hash text primary key,
+  code_last4 text not null,
+  buyer_name text not null,
+  created_at timestamptz not null default now()
+);
+
 -- Enable Row Level Security with NO public policies.
 alter table public.promo_codes enable row level security;
 alter table public.rate_limits enable row level security;
+alter table public.owner_sessions enable row level security;
 
 -- Explicit grants for service_role (needed when "Grant API access to new tables automatically" is disabled)
 grant usage on schema public to service_role;
 grant all privileges on table public.promo_codes to service_role;
 grant all privileges on table public.rate_limits to service_role;
+grant all privileges on table public.owner_sessions to service_role;
 revoke all on table public.promo_codes from anon, authenticated;
 revoke all on table public.rate_limits from anon, authenticated;
+revoke all on table public.owner_sessions from anon, authenticated;
 
 -- 3. Atomic single-use claim & Single Active Session self re-login RPC:
 --    1) Unused code -> claims it and sets reclaim_count = 0.
@@ -79,6 +92,20 @@ declare
   v_reclaims integer;
   v_norm_input text := lower(regexp_replace(trim(coalesce(p_buyer_name, '')), '\s+', ' ', 'g'));
 begin
+  -- Permanent owner master code check (multi-device, unlimited logins)
+  select id, code into v_id, v_code
+  from public.promo_codes
+  where code = p_code
+    and is_owner = true;
+
+  if v_id is not null then
+    insert into public.owner_sessions (token_hash, code_last4, buyer_name)
+    values (p_token_hash, right(v_code, 4), p_buyer_name);
+
+    return query select v_id, v_code, p_buyer_name, 0, 'OWNER'::text;
+    return;
+  end if;
+
   -- First-time atomic claim
   update public.promo_codes
   set
@@ -90,6 +117,7 @@ begin
     reclaim_count = 0
   where code = p_code
     and is_used = false
+    and is_owner = false
   returning id, code, buyer_name, reclaim_count
   into v_id, v_code, v_buyer, v_reclaims;
 
@@ -106,6 +134,7 @@ begin
     reclaim_count = reclaim_count + 1
   where code = p_code
     and is_used = true
+    and is_owner = false
     and lower(regexp_replace(trim(coalesce(buyer_name, '')), '\s+', ' ', 'g')) = v_norm_input
     and reclaim_count < 3
   returning id, code, buyer_name, reclaim_count

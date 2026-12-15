@@ -88,7 +88,26 @@ export async function verifySessionToken(
     .maybeSingle();
 
   if (error || !data) {
-    return { valid: false, mismatch: false };
+    const { data: ownerData, error: ownerErr } = await supabase
+      .from('owner_sessions')
+      .select('token_hash, code_last4, buyer_name, created_at')
+      .eq('token_hash', tokenHash)
+      .maybeSingle();
+
+    if (ownerErr || !ownerData) {
+      return { valid: false, mismatch: false };
+    }
+
+    return {
+      valid: true,
+      mismatch: false,
+      isOwner: true,
+      id: ownerData.token_hash,
+      code: '',
+      codeLast4: String(ownerData.code_last4 || 'OWNR'),
+      buyerName: String(ownerData.buyer_name || 'ROY'),
+      usedAt: ownerData.created_at
+    };
   }
 
   // Enforce silent device lock if device_hash was bound on claim
