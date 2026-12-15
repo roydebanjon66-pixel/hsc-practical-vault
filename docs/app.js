@@ -317,6 +317,7 @@
       el.hidden = el !== viewEl;
       el.classList.toggle('active', el === viewEl);
     });
+    document.body.classList.toggle('is-reading-khata', viewEl === viewKhata);
     if (pillText) statusPill.textContent = pillText;
     const unlocked = viewEl !== viewBoot && viewEl !== viewGate;
     syncLabBotVisibility(unlocked);
@@ -823,100 +824,36 @@
     state.currentSubjectId = subjectId;
     setSubjectTint(subject.accentPrimary, subject.accentSecondary);
 
-    stageCartBadge.textContent = subject.cartridgeCode;
-    stageSubjectTitle.innerHTML = `${subject.nameEn} <span class="bn-inline">${subject.nameBn}</span>`;
+    if (stageCartBadge) stageCartBadge.textContent = subject.cartridgeCode;
+    if (stageSubjectTitle) stageSubjectTitle.innerHTML = `${subject.nameEn} <span class="bn-inline">${subject.nameBn}</span>`;
 
     renderStageMap();
-    showView(viewStages, `${subject.nameEn} STAGES`);
+    showView(viewStages, `${subject.nameEn}`);
   }
 
   function renderStageMap() {
     const subject = window.PRACTICALS_DATA[state.currentSubjectId];
     if (!subject || !paperSections) return;
 
-    let clearedCount = 0;
-    subject.practicals.forEach((prac) => {
-      if (state.progress.completedStages[getStageKey(prac)]) {
-        clearedCount += 1;
-      }
-    });
-
-    const totalXp = clearedCount * 100;
-    const maxXp = subject.practicals.length * 100;
-    const pct = maxXp > 0 ? Math.round((totalXp / maxXp) * 100) : 0;
-    stageXpReadout.textContent = `${totalXp} / ${maxXp} XP • ${clearedCount}/${subject.practicals.length} STAGES CLEARED`;
-    stageXpFill.style.width = `${pct}%`;
-
     const papers = subject.papers || [];
     paperSections.innerHTML = '';
 
     papers.forEach((paper) => {
-      const list = subject.practicals.filter((p) => p.paper === paper.id);
-      const sectionBox = document.createElement('section');
-      sectionBox.className = 'paper-section-block';
+      const prac = subject.practicals.find((p) => p.paper === paper.id);
+      if (!prac) return;
 
-      sectionBox.innerHTML = `
-        <div class="paper-section-head">
-          <h3 class="paper-section-title">
-            <span class="retro-badge badge-yellow">${paper.label}</span>
-            <span class="bn-inline">${paper.labelBn}</span>
-          </h3>
-          <span class="stage-meta">${list.length} PRACTICAL${list.length === 1 ? '' : 'S'}</span>
-        </div>
-        <div class="stage-list"></div>
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'paper-choice-btn';
+      const labelEn = paper.id === 'main-paper'
+        ? `${subject.nameEn} Practical`
+        : `${subject.nameEn} ${paper.label}`;
+      btn.innerHTML = `
+        <span class="paper-choice-title">${labelEn} ▶</span>
+        <span class="paper-choice-bn">${subject.nameBn} ${paper.labelBn}</span>
       `;
-
-      const listEl = sectionBox.querySelector('.stage-list');
-      if (list.length === 0) {
-        listEl.innerHTML = `
-          <article class="stage-card">
-            <h4 class="stage-title">No practicals added yet</h4>
-            <p class="stage-title-bn">এখানে এখনো কোনো প্র্যাকটিক্যাল যোগ করা হয়নি।</p>
-          </article>`;
-      }
-
-      list.forEach((prac) => {
-        const stageKey = getStageKey(prac);
-        const isCleared = Boolean(state.progress.completedStages[stageKey]);
-
-        const card = document.createElement('article');
-        card.className = 'stage-card';
-
-        card.innerHTML = `
-          <div class="stage-card-top">
-            <span class="retro-badge badge-cyan">${prac.stageNo}</span>
-            ${isCleared ? '<span class="stage-cleared-stamp">STAGE CLEARED</span>' : ''}
-          </div>
-          <div>
-            <h4 class="stage-title">${prac.title}</h4>
-            <p class="stage-title-bn">${prac.titleBn}</p>
-          </div>
-          <div class="stage-meta">
-            ${prac.textCount} Pages • ${prac.figureCount} HD Figure
-          </div>
-          <div class="stage-actions">
-            <button type="button" class="arcade-btn arcade-btn-primary js-open-khata">OPEN KHATA ▶</button>
-            <button type="button" class="arcade-btn arcade-btn-secondary js-done-writing">
-              ${isCleared ? 'CLEARED ✓' : 'DONE WRITING'}
-            </button>
-          </div>
-        `;
-
-        card.style.cursor = 'pointer';
-        card.addEventListener('click', (e) => {
-          if (e.target.closest('.js-done-writing')) return;
-          openKhataMode(prac.id, prac.paper);
-        });
-        card.querySelector('.js-done-writing').addEventListener('click', (e) => {
-          e.stopPropagation();
-          toggleStageCleared(stageKey);
-          renderStageMap();
-        });
-
-        listEl.appendChild(card);
-      });
-
-      paperSections.appendChild(sectionBox);
+      btn.addEventListener('click', () => openKhataMode(prac.id, prac.paper));
+      paperSections.appendChild(btn);
     });
   }
 
@@ -1038,6 +975,7 @@
   }
 
   function updateKhataDoneButton() {
+    if (!khataDoneBtn) return;
     const prac = getActivePractical();
     const cleared = prac ? Boolean(state.progress.completedStages[getStageKey(prac)]) : false;
     khataDoneBtn.textContent = cleared ? 'STAGE CLEARED ✓' : 'DONE WRITING ✓';
@@ -1102,9 +1040,9 @@
 
       if (page) {
         // Immediate 0ms header & counter feedback
-        nbPageBadge.textContent = page.label.toUpperCase();
-        nbPageCaption.textContent = page.title;
-        nbCounter.textContent = `${idx + 1} / ${textItems.length}`;
+        if (nbPageBadge) nbPageBadge.textContent = page.label.toUpperCase();
+        if (nbPageCaption) nbPageCaption.textContent = page.title;
+        if (nbCounter) nbCounter.textContent = `${idx + 1} / ${textItems.length}`;
         notebookPageImg.alt = `${page.label} — ${page.title}`;
 
         if (!page.src) {
@@ -1497,7 +1435,7 @@
       }
     });
 
-    khataDoneBtn.addEventListener('click', () => {
+    khataDoneBtn?.addEventListener('click', () => {
       const prac = getActivePractical();
       if (!prac) return;
       toggleStageCleared(getStageKey(prac));

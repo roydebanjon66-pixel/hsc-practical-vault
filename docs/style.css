@@ -48,7 +48,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: var(--bg-canvas);
+  background-color: #ede9fe;
   color: var(--ink);
   font-family: var(--font-ui);
   line-height: 1.5;
@@ -56,11 +56,11 @@ body {
   overscroll-behavior-x: none;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  /* Pastel-retro grid canvas with subtle sky/mint wash */
+  /* Half Light Purple + Half Light Mint with retro grid */
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
     linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(135deg, rgba(186, 230, 253, 0.45) 0%, rgba(153, 246, 228, 0.32) 55%, rgba(196, 181, 253, 0.35) 100%);
+    linear-gradient(135deg, #ede9fe 0%, #e9d5ff 50%, #ccfbf1 50.1%, #d1fae5 100%);
   background-size: 28px 28px, 28px 28px, 100% 100%;
 }
 
@@ -235,7 +235,7 @@ body {
   position: relative;
   z-index: 2;
   width: 100%;
-  background: var(--surface-paper);
+  background: linear-gradient(180deg, #ede9fe 0%, #f3e8ff 49.8%, #ccfbf1 50.2%, #d1fae5 100%);
   border: var(--border-ink);
   box-shadow: 6px 6px 0px var(--ink);
   display: flex;
@@ -1201,55 +1201,109 @@ body {
 
 .notebook-panel {
   position: relative;
-  padding: 16px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
 }
 
-.notebook-rings {
-  display: flex;
-  justify-content: space-around;
-  margin-bottom: 10px;
-}
-
-.notebook-rings span {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--bg-canvas);
-  border: 2.5px solid var(--ink);
-}
-
-.notebook-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 12px;
-}
-
-.nb-page-caption {
-  font-weight: 700;
-  font-size: 14.5px;
-  color: var(--ink);
-}
-
-/* Completely clean, unobstructed reading surface for practical scans */
 .notebook-frame {
-  background: #ffffff;
-  border: var(--border-ink);
-  padding: 8px;
-  min-height: 320px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  min-height: 240px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   touch-action: pan-y;
 }
 
+.notebook-frame::after {
+  display: none !important;
+  content: none !important;
+}
+
 .notebook-page-stage {
   position: relative;
   overflow: hidden;
-  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.14s ease;
   will-change: transform, opacity;
+}
+
+.khata-clean-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.simple-paper-topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.paper-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+  max-width: 720px;
+}
+
+.paper-choice-btn {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 4px;
+  min-height: 82px;
+  padding: 16px 18px;
+  background: var(--surface-paper);
+  color: var(--ink);
+  border: var(--border-ink);
+  box-shadow: 4px 4px 0px var(--ink);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.paper-choice-btn:nth-child(odd) {
+  background: #ede9fe;
+}
+
+.paper-choice-btn:nth-child(even) {
+  background: #ccfbf1;
+}
+
+.paper-choice-btn:active {
+  transform: translate(2px, 2px);
+}
+
+.paper-choice-title {
+  font-family: var(--font-ui);
+  font-size: clamp(16px, 2.5vw, 19px);
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.paper-choice-bn {
+  font-family: var(--font-bn);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+body.is-reading-khata .lab-bot-widget,
+body.is-reading-khata .lab-bot-restore {
+  display: none !important;
 }
 
 .notebook-page-stage.is-flipping {
@@ -2084,21 +2138,9 @@ body {
   transition: width 0.25s ease;
 }
 
-/* Khata notebook subtle pink margin trim & folded page corner curl */
+/* Khata notebook clean surface (borderless raw image) */
 .notebook-frame {
   position: relative;
-  border-left: 6px solid var(--pink);
-}
-
-.notebook-frame::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  width: 24px;
-  height: 24px;
-  background: linear-gradient(135deg, var(--surface-tint) 48%, #141414 48%, #141414 54%, var(--bg-canvas) 54%);
-  pointer-events: none;
 }
 
 /* Lightweight CSS-animated confetti particles */
@@ -2404,23 +2446,22 @@ body {
   }
 
   .notebook-panel {
-    padding: 10px;
+    padding: 0;
+  }
+
+  .view-khata-clean {
+    padding: 8px 6px 14px;
   }
 
   .notebook-controls {
-    gap: 8px;
+    gap: 10px;
+    margin-top: 10px;
   }
 
   .notebook-controls .arcade-btn {
-    flex: 1 1 auto;
-    padding: 10px 10px;
-    font-size: 12.5px;
-  }
-
-  .nb-jump-group {
-    width: 100%;
-    justify-content: space-between;
-    order: -1;
+    flex: 1 1 0;
+    padding: 12px 10px;
+    font-size: 14px;
   }
 
   .lightbox-window {

@@ -225,52 +225,33 @@
         </div>
       </section>
 
-      <!-- View 3: Subject Stage Map -->
+      <!-- View 3: Simple Paper Selector (Just 1st Paper & 2nd Paper Buttons) -->
       <section class="view-section" id="view-stages" hidden>
-        <div class="stage-header retro-card">
-          <div class="stage-header-top">
-            <button type="button" id="stages-back-btn" class="arcade-btn arcade-btn-back">
-              ← BACK TO SUBJECTS
-            </button>
-            <div class="viewer-subject-meta">
-              <span class="retro-badge viewer-cart-badge" id="stage-cart-badge">CART-01</span>
-              <h2 class="viewer-subject-title" id="stage-subject-title">CHEMISTRY</h2>
-            </div>
-          </div>
-
-          <div class="xp-panel">
-            <div class="xp-panel-head">
-              <span class="xp-label">SUBJECT XP</span>
-              <span class="xp-readout" id="stage-xp-readout">0 / 200 XP • 0/2 STAGES CLEARED</span>
-            </div>
-            <div class="pixel-progress-track">
-              <div class="pixel-progress-fill xp-fill" id="stage-xp-fill" style="width: 0%;"></div>
-            </div>
-          </div>
+        <div class="simple-paper-topbar">
+          <button type="button" id="stages-back-btn" class="arcade-btn arcade-btn-back arcade-btn-small">
+            ← SUBJECTS
+          </button>
+          <h2 class="viewer-subject-title" id="stage-subject-title">CHEMISTRY</h2>
         </div>
 
-        <div class="paper-sections" id="paper-sections">
-          <!-- Populated dynamically: 1st Paper on top, 2nd Paper below -->
+        <div class="paper-btn-grid" id="paper-sections">
+          <!-- Populated dynamically: 1st Paper & 2nd Paper buttons -->
         </div>
       </section>
 
-      <!-- View 4: Khata Mode (Clean Notebook Page Viewer — Header Box Removed) -->
-      <section class="view-section" id="view-khata" hidden>
+      <!-- View 4: Raw Borderless Khata Image Viewer + Prev/Next -->
+      <section class="view-section view-khata-clean" id="view-khata" hidden>
         <div id="khata-body" class="khata-body">
-          <div class="khata-loading retro-card" id="khata-loading" hidden>
-            <p class="ui-heading" id="khata-loading-msg">Loading Practical Pages...</p>
+          <div class="khata-loading" id="khata-loading" hidden>
+            <p class="ui-heading" id="khata-loading-msg">Loading...</p>
           </div>
 
-          <!-- Written Pages Notebook Layout -->
-          <div class="khata-notebook-layout" id="khata-notebook-layout">
-            <div class="notebook-panel retro-card">
-              <div class="notebook-rings" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span>
-              </div>
-              <div class="notebook-topbar">
+          <div class="khata-notebook-layout no-figures" id="khata-notebook-layout">
+            <div class="notebook-panel">
+              <div class="khata-clean-bar">
                 <div class="khata-compact-nav">
                   <button type="button" id="khata-back-stages-btn" class="arcade-btn arcade-btn-back arcade-btn-small">
-                    ← PAPERS
+                    ← BACK
                   </button>
                   <button type="button" id="khata-back-subjects-btn" class="arcade-btn arcade-btn-secondary arcade-btn-small">
                     SUBJECTS
@@ -280,30 +261,30 @@
                   </button>
                 </div>
                 <div class="nb-topbar-right">
-                  <span class="retro-badge badge-yellow" id="nb-page-badge">PAGE 01</span>
-                  <span class="nb-page-caption" id="nb-page-caption">Page 01</span>
+                  <span class="nb-counter" id="nb-counter">1 / 2</span>
+                  <select id="nb-page-select" class="nb-page-select" aria-label="Jump to practical page"></select>
                   <button type="button" id="nb-open-lightbox-btn" class="arcade-btn arcade-btn-small">
                     ZOOM ⤢
                   </button>
                 </div>
               </div>
 
-              <!-- Clean Reading Frame -->
+              <!-- Raw Borderless Photo -->
               <div class="notebook-frame" id="notebook-frame">
                 <div class="nb-page-skeleton" id="nb-page-skeleton" hidden aria-live="polite">
                   <span class="nb-skeleton-spinner" aria-hidden="true"></span>
-                  <span class="nb-skeleton-label" id="nb-skeleton-label">LOADING PAGE...</span>
+                  <span class="nb-skeleton-label" id="nb-skeleton-label">LOADING...</span>
                 </div>
                 <div class="nb-page-error" id="nb-page-error" hidden>
-                  <p class="nb-error-text">Page failed to load on slow connection.</p>
-                  <button type="button" id="nb-retry-btn" class="arcade-btn arcade-btn-primary arcade-btn-small">RETRY PAGE ↻</button>
+                  <p class="nb-error-text">Could not load page. Check connection and retry.</p>
+                  <button type="button" id="nb-retry-btn" class="arcade-btn arcade-btn-primary arcade-btn-small">RETRY ↻</button>
                 </div>
                 <div class="notebook-page-stage" id="notebook-page-stage">
                   <img
                     id="notebook-page-img"
                     class="protected-img"
                     src=""
-                    alt="Written practical page"
+                    alt="Practical page"
                     decoding="async"
                     fetchpriority="high"
                     draggable="false"
@@ -314,58 +295,30 @@
 
               <div class="notebook-controls">
                 <button type="button" id="nb-prev-btn" class="arcade-btn arcade-btn-secondary">
-                  ◀ PREV PAGE
+                  ◀ PREV
                 </button>
-                <div class="nb-jump-group">
-                  <span class="nb-counter" id="nb-counter">1 / 2</span>
-                  <select id="nb-page-select" class="nb-page-select" aria-label="Jump to practical page"></select>
-                </div>
                 <button type="button" id="nb-next-btn" class="arcade-btn arcade-btn-primary">
-                  NEXT PAGE ▶
+                  NEXT ▶
                 </button>
               </div>
             </div>
 
-            <!-- Desktop Taped Figure Sticker -->
             <aside class="taped-figure-aside" id="taped-figure-aside" hidden>
               <div class="taped-sticker-card" id="taped-sticker-card" role="button" tabindex="0">
-                <span class="tape-strip tape-top-left" aria-hidden="true"></span>
-                <span class="tape-strip tape-top-right" aria-hidden="true"></span>
-                <div class="taped-header">
-                  <span class="retro-badge badge-cyan">RELATED FIGURE</span>
-                  <span class="taped-tap-label">CLICK TO ZOOM</span>
-                </div>
                 <div class="taped-img-wrap">
-                  <img
-                    id="taped-figure-img"
-                    class="protected-img"
-                    src=""
-                    alt="Related practical diagram"
-                    loading="lazy"
-                    decoding="async"
-                    draggable="false"
-                  />
-                  <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
+                  <img id="taped-figure-img" class="protected-img" src="" alt="Related diagram" loading="lazy" decoding="async" draggable="false" />
                 </div>
-                <p class="taped-caption" id="taped-figure-caption">Figure 01</p>
+                <p class="taped-caption" id="taped-figure-caption"></p>
               </div>
             </aside>
           </div>
 
-          <!-- HD Figures Grid (Shown only if figureCount > 0 and toggled) -->
           <div class="figures-bar" id="figures-bar" hidden>
             <button type="button" id="back-to-pages-btn" class="arcade-btn arcade-btn-back arcade-btn-small">
-              ← BACK TO WRITTEN PAGES
+              ← BACK TO PAGES
             </button>
           </div>
           <div class="practical-grid" id="figures-grid" hidden></div>
-
-          <!-- Khata Action Footer -->
-          <div class="khata-action-bar retro-card">
-            <button type="button" id="khata-done-btn" class="arcade-btn arcade-btn-primary">
-              DONE WRITING ✓
-            </button>
-          </div>
         </div>
       </section>
 
