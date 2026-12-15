@@ -167,15 +167,19 @@
 
   const khataBackSubjectsBtn = document.getElementById('khata-back-subjects-btn');
   const khataBackStagesBtn = document.getElementById('khata-back-stages-btn');
-  const khataStageBadge = document.getElementById('khata-stage-badge');
-  const khataTitle = document.getElementById('khata-title');
-  const tabText = document.getElementById('tab-text');
-  const tabFigures = document.getElementById('tab-figures');
-  const countText = document.getElementById('count-text');
+  const khataToggleFiguresBtn = document.getElementById('khata-toggle-figures-btn');
+  const backToPagesBtn = document.getElementById('back-to-pages-btn');
+  const figuresBar = document.getElementById('figures-bar');
   const countFigures = document.getElementById('count-figures');
   const khataBody = document.getElementById('khata-body');
   const khataLoading = document.getElementById('khata-loading');
+  const khataLoadingMsg = document.getElementById('khata-loading-msg');
   const khataNotebookLayout = document.getElementById('khata-notebook-layout');
+  const notebookFrame = document.getElementById('notebook-frame');
+  const nbPageSkeleton = document.getElementById('nb-page-skeleton');
+  const nbSkeletonLabel = document.getElementById('nb-skeleton-label');
+  const nbPageError = document.getElementById('nb-page-error');
+  const nbRetryBtn = document.getElementById('nb-retry-btn');
   const notebookPageStage = document.getElementById('notebook-page-stage');
   const notebookPageImg = document.getElementById('notebook-page-img');
   const nbPageBadge = document.getElementById('nb-page-badge');
@@ -233,7 +237,10 @@
     currentPracticalId: null,
     currentTab: 'text',
     currentPageIndex: 0,
+    currentPageCount: 0,
+    pageRenderSeq: 0,
     signedCache: new Map(),
+    preloadedImages: new Map(),
     activeTransitionTimer: null,
     activeAnimationFrame: null,
     pendingTransitionComplete: null,
@@ -247,6 +254,8 @@
       zoom: 1,
       panX: 0,
       panY: 0,
+      rafId: 0,
+      lastTapTime: 0,
       isDragging: false,
       dragStartX: 0,
       dragStartY: 0,
@@ -502,7 +511,7 @@
       vaultUnlockFx.hidden = true;
       vaultUnlockFx.classList.remove('is-playing');
       onDone();
-    }, 1850);
+    }, 520);
   }
 
   async function checkExistingSession() {
@@ -785,42 +794,11 @@
     setSubjectTint(subject.accentPrimary, subject.accentSecondary);
 
     consoleInsertedCart.textContent = `${subject.cartridgeCode}: ${subject.nameEn}`;
-    consoleDock.classList.remove('is-inserting');
-    void consoleDock.offsetWidth;
-    consoleDock.classList.add('is-inserting');
-
-    const isFirstVisit = !state.progress.visitedSubjects[subjectId];
     state.progress.visitedSubjects[subjectId] = true;
     saveProgress(state.progress);
 
-    if (prefersReducedMotion()) {
-      openStageMap(subjectId);
-      return;
-    }
-
-    const durationMs = isFirstVisit ? 2200 : 1100;
-    document.documentElement.style.setProperty('--transition-duration', `${durationMs}ms`);
-
-    stopTransitionAnimations();
-    transitionCart.textContent = subject.cartridgeCode;
-    transitionSubject.textContent = subject.nameEn;
-    transitionStatusText.textContent = subject.transitionStatus;
-
-    if (subjectId === 'chemistry') buildChemistryAnim(transitionStage);
-    else if (subjectId === 'physics') buildPhysicsAnim(transitionStage);
-    else if (subjectId === 'biology') buildBiologyAnim(transitionStage);
-    else if (subjectId === 'higher-math') buildMathAnim(transitionStage);
-    else buildIctAnim(transitionStage);
-
-    state.pendingTransitionComplete = () => openStageMap(subjectId);
-    // Let the cartridge slide visibly into the console dock before opening overlay
-    state.activeTransitionTimer = setTimeout(() => {
-      transitionOverlay.hidden = false;
-      transitionProgressFill.style.animation = 'none';
-      void transitionProgressFill.offsetWidth;
-      transitionProgressFill.style.animation = '';
-      state.activeTransitionTimer = setTimeout(finishActiveTransition, durationMs);
-    }, 360);
+    // Go directly to 1st / 2nd Paper selection with zero exaggerated wait
+    openStageMap(subjectId);
   }
 
   /* ==========================================================================
@@ -924,8 +902,13 @@
           </div>
         `;
 
-        card.querySelector('.js-open-khata').addEventListener('click', () => openKhataMode(prac.id, prac.paper));
-        card.querySelector('.js-done-writing').addEventListener('click', () => {
+        card.style.cursor = 'pointer';
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.js-done-writing')) return;
+          openKhataMode(prac.id, prac.paper);
+        });
+        card.querySelector('.js-done-writing').addEventListener('click', (e) => {
+          e.stopPropagation();
           toggleStageCleared(stageKey);
           renderStageMap();
         });
@@ -993,6 +976,25 @@
     return entry;
   }
 
+  function preloadUrl(src) {
+    if (!src) return null;
+    const existing = state.preloadedImages.get(src);
+    if (existing) return existing;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    state.preloadedImages.set(src, img);
+    return img;
+  }
+
+  function preloadAdjacentPages(items, centerIdx) {
+    [centerIdx + 1, centerIdx + 2, centerIdx - 1].forEach((i) => {
+      if (i >= 0 && i < items.length && items[i]?.src) {
+        preloadUrl(items[i].src);
+      }
+    });
+  }
+
   async function openKhataMode(practicalId, paperId = state.currentPaperId) {
     const subject = window.PRACTICALS_DATA[state.currentSubjectId];
     const prac = subject?.practicals.find((p) => p.id === practicalId && p.paper === paperId);
@@ -1002,27 +1004,29 @@
     state.currentPracticalId = practicalId;
     state.currentTab = 'text';
     state.currentPageIndex = 0;
+    state.currentPageCount = prac.textCount || 0;
+    state.preloadedImages.clear();
 
-    khataStageBadge.textContent = prac.stageNo;
-    khataTitle.innerHTML = `${prac.title} <span class="bn-inline">${prac.titleBn}</span>`;
-    countText.textContent = String(prac.textCount);
-    countFigures.textContent = String(prac.figureCount);
+    if (countFigures) countFigures.textContent = String(prac.figureCount || 0);
+    if (khataToggleFiguresBtn) khataToggleFiguresBtn.hidden = !(prac.figureCount > 0);
 
     updateKhataDoneButton();
     updateKhataTabButtons();
     showView(viewKhata, `${subject.nameEn} // ${prac.stageNo}`);
 
     khataLoading.hidden = false;
+    if (khataLoadingMsg) khataLoadingMsg.textContent = 'Loading Practical Pages...';
     khataNotebookLayout.hidden = true;
     figuresGrid.hidden = true;
+    if (figuresBar) figuresBar.hidden = true;
 
     try {
       await fetchSignedPracticalUrls(subject.id, prac.paper, prac.id);
       khataLoading.hidden = true;
       await renderKhataContent();
     } catch (err) {
-      if (err.message !== 'Unauthorized') {
-        khataLoading.innerHTML = `<p class="ui-heading">Error loading practical: ${err.message}</p>`;
+      if (err.message !== 'Unauthorized' && khataLoadingMsg) {
+        khataLoadingMsg.textContent = `Error loading practical: ${err.message}`;
       }
     }
   }
@@ -1034,11 +1038,9 @@
   }
 
   function updateKhataTabButtons() {
-    const isText = state.currentTab === 'text';
-    tabText.classList.toggle('active', isText);
-    tabText.setAttribute('aria-selected', String(isText));
-    tabFigures.classList.toggle('active', !isText);
-    tabFigures.setAttribute('aria-selected', String(!isText));
+    if (khataToggleFiguresBtn) {
+      khataToggleFiguresBtn.setAttribute('aria-pressed', String(state.currentTab === 'figures'));
+    }
   }
 
   function buildPracticalItems(prac, signed) {
@@ -1059,30 +1061,26 @@
     return { textItems, figureItems };
   }
 
-  async function renderKhataContent() {
+  async function renderKhataContent(direction = 0) {
     const subject = window.PRACTICALS_DATA[state.currentSubjectId];
     const prac = getActivePractical();
     if (!subject || !prac) return;
 
+    const seq = ++state.pageRenderSeq;
     const signed = await fetchSignedPracticalUrls(subject.id, prac.paper, prac.id);
+    if (seq !== state.pageRenderSeq) return;
+
     const { textItems, figureItems } = buildPracticalItems(prac, signed);
+    state.currentPageCount = textItems.length;
 
     if (state.currentTab === 'text') {
       khataNotebookLayout.hidden = false;
       figuresGrid.hidden = true;
+      if (figuresBar) figuresBar.hidden = true;
 
       const idx = Math.max(0, Math.min(state.currentPageIndex, textItems.length - 1));
       state.currentPageIndex = idx;
       const page = textItems[idx];
-
-      if (page) {
-        nbPageBadge.textContent = page.label.toUpperCase();
-        nbPageCaption.textContent = page.title;
-        nbCounter.textContent = `${idx + 1} / ${textItems.length}`;
-        notebookPageImg.src = page.src;
-        notebookPageImg.alt = `${page.label} — ${page.title}`;
-        notebookPageImg.onerror = () => refreshExpiredPracticalImages();
-      }
 
       if (nbPageSelect) {
         if (nbPageSelect.options.length !== textItems.length) {
@@ -1096,6 +1094,69 @@
       nbPrevBtn.disabled = idx === 0;
       nbNextBtn.disabled = idx >= textItems.length - 1;
 
+      if (page) {
+        // Immediate 0ms header & counter feedback
+        nbPageBadge.textContent = page.label.toUpperCase();
+        nbPageCaption.textContent = page.title;
+        nbCounter.textContent = `${idx + 1} / ${textItems.length}`;
+        notebookPageImg.alt = `${page.label} — ${page.title}`;
+
+        const cachedImg = preloadUrl(page.src);
+        const alreadyReady = Boolean(cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0);
+
+        if (nbPageError) nbPageError.hidden = true;
+
+        const showLoadedImage = () => {
+          if (seq !== state.pageRenderSeq) return;
+          if (nbPageSkeleton) nbPageSkeleton.hidden = true;
+          if (nbPageError) nbPageError.hidden = true;
+          notebookPageStage.hidden = false;
+          notebookPageImg.src = page.src;
+          if (direction !== 0 && !prefersReducedMotion()) {
+            const cls = direction < 0 ? 'is-flipping-back' : 'is-flipping';
+            notebookPageStage.classList.add(cls);
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                notebookPageStage.classList.remove('is-flipping', 'is-flipping-back');
+              });
+            });
+          } else {
+            notebookPageStage.classList.remove('is-flipping', 'is-flipping-back');
+          }
+          preloadAdjacentPages(textItems, idx);
+        };
+
+        if (alreadyReady) {
+          showLoadedImage();
+        } else {
+          // Show clean loading skeleton immediately while slow mobile network fetches
+          if (nbSkeletonLabel) nbSkeletonLabel.textContent = `LOADING ${page.label.toUpperCase()}...`;
+          if (nbPageSkeleton) nbPageSkeleton.hidden = false;
+          notebookPageStage.hidden = true;
+
+          const loader = cachedImg || new Image();
+          let retriedRefresh = false;
+
+          loader.onload = () => {
+            showLoadedImage();
+          };
+          loader.onerror = async () => {
+            if (seq !== state.pageRenderSeq) return;
+            if (!retriedRefresh) {
+              retriedRefresh = true;
+              const refreshed = await refreshExpiredPracticalImages();
+              if (refreshed && seq === state.pageRenderSeq) return;
+            }
+            if (nbPageSkeleton) nbPageSkeleton.hidden = true;
+            notebookPageStage.hidden = true;
+            if (nbPageError) nbPageError.hidden = false;
+          };
+
+          if (loader.src !== page.src) loader.src = page.src;
+          preloadAdjacentPages(textItems, idx);
+        }
+      }
+
       const relatedFig = figureItems[0];
       if (tapedFigureAside) {
         tapedFigureAside.hidden = !relatedFig;
@@ -1105,10 +1166,10 @@
         tapedFigureImg.src = relatedFig.src;
         tapedFigureImg.alt = relatedFig.title;
         tapedFigureCaption.textContent = relatedFig.title;
-        tapedFigureImg.onerror = () => refreshExpiredPracticalImages();
       }
     } else {
       khataNotebookLayout.hidden = true;
+      if (figuresBar) figuresBar.hidden = false;
       figuresGrid.hidden = false;
       figuresGrid.innerHTML = '';
 
@@ -1116,7 +1177,7 @@
         figuresGrid.innerHTML = `
           <div class="retro-card empty-figures-card">
             <h3 class="ui-heading">No Separate HD Figures Added Yet</h3>
-            <p class="bn-subtext">এই খাতার সব চিত্র "WRITTEN PAGES (লেখার খাতা)" অংশেই রয়েছে। আলাদা চিত্র যোগ করলে এখানে দেখা যাবে।</p>
+            <p class="bn-subtext">এই খাতার সব চিত্র মূল পাতাগুলোতেই রয়েছে।</p>
           </div>
         `;
       }
@@ -1129,14 +1190,13 @@
         card.innerHTML = `
           <div class="practical-thumb-wrap">
             <span class="practical-thumb-tag">${fig.label}</span>
-            <img class="protected-img" src="${fig.src}" alt="${fig.title}" loading="lazy" draggable="false" />
+            <img class="protected-img" src="${fig.src}" alt="${fig.title}" loading="lazy" decoding="async" draggable="false" />
             <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
           </div>
           <div class="practical-card-body">
             <h3 class="practical-card-title">${fig.title}</h3>
           </div>
         `;
-        card.querySelector('img').onerror = () => refreshExpiredPracticalImages();
 
         const open = () => openLightbox(figureItems, idx);
         card.addEventListener('click', open);
@@ -1154,26 +1214,32 @@
 
   let refreshInFlight = false;
   async function refreshExpiredPracticalImages() {
-    if (refreshInFlight || !state.currentSubjectId || !state.currentPaperId || !state.currentPracticalId) return;
+    if (refreshInFlight || !state.currentSubjectId || !state.currentPaperId || !state.currentPracticalId) return false;
     refreshInFlight = true;
     try {
+      state.preloadedImages.clear();
       await fetchSignedPracticalUrls(state.currentSubjectId, state.currentPaperId, state.currentPracticalId, true);
       await renderKhataContent();
+      return true;
     } catch {
-      // Handled by caller
+      return false;
     } finally {
       refreshInFlight = false;
     }
   }
 
-  function flipNotebookPage(delta) {
+  function goToNotebookPage(targetIndex) {
+    const maxIdx = Math.max(0, (state.currentPageCount || 1) - 1);
+    const clamped = Math.max(0, Math.min(targetIndex, maxIdx));
+    if (clamped === state.currentPageIndex) return;
+    const direction = clamped > state.currentPageIndex ? 1 : -1;
+    state.currentPageIndex = clamped;
     playSfx('flip');
-    notebookPageStage.classList.add('is-flipping');
-    setTimeout(async () => {
-      state.currentPageIndex += delta;
-      await renderKhataContent();
-      notebookPageStage.classList.remove('is-flipping');
-    }, 320);
+    renderKhataContent(direction);
+  }
+
+  function flipNotebookPage(delta) {
+    goToNotebookPage(state.currentPageIndex + delta);
   }
 
   /* ==========================================================================
@@ -1206,6 +1272,15 @@
     lightboxImg.src = item.src;
     lightboxImg.alt = `${item.label} — ${item.title}`;
     lightboxCounter.textContent = `${state.lightbox.index + 1} / ${state.lightbox.items.length}`;
+
+    // Preload next & previous lightbox image for instant swipes
+    const len = state.lightbox.items.length;
+    if (len > 1) {
+      const nextItem = state.lightbox.items[(state.lightbox.index + 1) % len];
+      const prevItem = state.lightbox.items[(state.lightbox.index - 1 + len) % len];
+      if (nextItem?.src) preloadUrl(nextItem.src);
+      if (prevItem?.src) preloadUrl(prevItem.src);
+    }
   }
 
   async function downloadCurrentLightboxImage() {
@@ -1231,9 +1306,13 @@
   }
 
   function applyLightboxTransform() {
-    const lb = state.lightbox;
-    lightboxImageWrapper.style.transform = `translate(${lb.panX}px, ${lb.panY}px) scale(${lb.zoom})`;
-    lbZoomReadout.textContent = `${Math.round(lb.zoom * 100)}%`;
+    if (state.lightbox.rafId) return;
+    state.lightbox.rafId = requestAnimationFrame(() => {
+      state.lightbox.rafId = 0;
+      const lb = state.lightbox;
+      lightboxImageWrapper.style.transform = `translate3d(${lb.panX}px, ${lb.panY}px, 0) scale(${lb.zoom})`;
+      lbZoomReadout.textContent = `${Math.round(lb.zoom * 100)}%`;
+    });
   }
 
   function resetLightboxTransform() {
@@ -1316,36 +1395,38 @@
     khataBackSubjectsBtn.addEventListener('click', enterDashboard);
     khataBackStagesBtn.addEventListener('click', () => openStageMap(state.currentSubjectId));
 
-    [tabText, tabFigures].forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const next = btn.dataset.tab;
-        if (next === state.currentTab) return;
-        state.currentTab = next;
-        updateKhataTabButtons();
-        await renderKhataContent();
-      });
+    khataToggleFiguresBtn?.addEventListener('click', async () => {
+      state.currentTab = 'figures';
+      updateKhataTabButtons();
+      await renderKhataContent();
     });
 
-    let khataSwipeX = 0;
-    let khataSwipeY = 0;
-    khataBody.addEventListener('touchstart', (e) => {
+    backToPagesBtn?.addEventListener('click', async () => {
+      state.currentTab = 'text';
+      updateKhataTabButtons();
+      await renderKhataContent();
+    });
+
+    nbRetryBtn?.addEventListener('click', () => {
+      state.preloadedImages.clear();
+      renderKhataContent();
+    });
+
+    let nbSwipeX = 0;
+    let nbSwipeY = 0;
+    notebookFrame?.addEventListener('touchstart', (e) => {
       if (e.touches.length === 1) {
-        khataSwipeX = e.touches[0].clientX;
-        khataSwipeY = e.touches[0].clientY;
+        nbSwipeX = e.touches[0].clientX;
+        nbSwipeY = e.touches[0].clientY;
       }
     }, { passive: true });
 
-    khataBody.addEventListener('touchend', async (e) => {
-      if (e.changedTouches.length !== 1) return;
-      const dx = e.changedTouches[0].clientX - khataSwipeX;
-      const dy = e.changedTouches[0].clientY - khataSwipeY;
-      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
-        const nextTab = dx < 0 ? 'figures' : 'text';
-        if (nextTab !== state.currentTab) {
-          state.currentTab = nextTab;
-          updateKhataTabButtons();
-          await renderKhataContent();
-        }
+    notebookFrame?.addEventListener('touchend', (e) => {
+      if (e.changedTouches.length !== 1 || state.currentTab !== 'text') return;
+      const dx = e.changedTouches[0].clientX - nbSwipeX;
+      const dy = e.changedTouches[0].clientY - nbSwipeY;
+      if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        flipNotebookPage(dx < 0 ? 1 : -1);
       }
     }, { passive: true });
 
@@ -1355,7 +1436,7 @@
       nbPageSelect.addEventListener('change', () => {
         const targetIndex = Number(nbPageSelect.value);
         if (!Number.isNaN(targetIndex)) {
-          flipNotebookPage(targetIndex - state.currentPageIndex);
+          goToNotebookPage(targetIndex);
         }
       });
     }
@@ -1479,10 +1560,23 @@
       if (e.touches.length === 0) {
         state.lightbox.isDragging = false;
         state.lightbox.pinchStartDist = 0;
-        if (state.lightbox.zoom <= 1 && e.changedTouches.length === 1) {
+        if (e.changedTouches.length === 1) {
           const dx = e.changedTouches[0].clientX - state.lightbox.swipeStartX;
           const dy = e.changedTouches[0].clientY - state.lightbox.swipeStartY;
-          if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+          const now = Date.now();
+          if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+            if (now - state.lightbox.lastTapTime < 280) {
+              if (state.lightbox.zoom > 1.1) {
+                resetLightboxTransform();
+              } else {
+                state.lightbox.zoom = 2;
+                applyLightboxTransform();
+              }
+              state.lightbox.lastTapTime = 0;
+              return;
+            }
+            state.lightbox.lastTapTime = now;
+          } else if (state.lightbox.zoom <= 1 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) {
             stepLightbox(dx < 0 ? 1 : -1);
           }
         }

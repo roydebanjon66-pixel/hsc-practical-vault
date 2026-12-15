@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>HSC 2027 Science Practical Vault // HSC_PRACTICAL_VAULT.EXE</title>
   <meta name="description" content="Cozy retro OS & neo-brutalist HSC 2027 Science Practical Vault with single-use promo unlock, khata notebook mode, HD figures, and viva boss battles." />
 
@@ -254,82 +254,58 @@
         </div>
       </section>
 
-      <!-- View 4: Khata Mode (Written Pages Notebook + HD Figures + Taped Sticker) -->
+      <!-- View 4: Khata Mode (Clean Notebook Page Viewer — Header Box Removed) -->
       <section class="view-section" id="view-khata" hidden>
-        <div class="viewer-header retro-card">
-          <div class="viewer-header-left">
-            <div class="khata-nav-btns">
-              <button type="button" id="khata-back-subjects-btn" class="arcade-btn arcade-btn-back">
-                ← BACK TO SUBJECTS
-              </button>
-              <button type="button" id="khata-back-stages-btn" class="arcade-btn arcade-btn-secondary">
-                STAGE MAP
-              </button>
-            </div>
-            <div class="viewer-subject-meta">
-              <span class="retro-badge viewer-cart-badge" id="khata-stage-badge">STAGE 01</span>
-              <h2 class="viewer-subject-title" id="khata-title">Practical Title</h2>
-            </div>
-          </div>
-
-          <div class="viewer-tabs" role="tablist" aria-label="Khata Mode Tabs">
-            <button
-              type="button"
-              role="tab"
-              id="tab-text"
-              class="retro-tab active"
-              aria-selected="true"
-              data-tab="text"
-            >
-              WRITTEN PAGES <span class="bn-tab">(লেখার খাতা)</span>
-              <span class="tab-count" id="count-text">0</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              id="tab-figures"
-              class="retro-tab"
-              aria-selected="false"
-              data-tab="figures"
-            >
-              HD FIGURES / DIAGRAMS <span class="bn-tab">(চিত্রসমূহ)</span>
-              <span class="tab-count" id="count-figures">0</span>
-            </button>
-          </div>
-
-          <div class="khata-swipe-hint">
-            Tip: Swipe left or right on mobile to switch between Written Pages and HD Figures.
-          </div>
-        </div>
-
         <div id="khata-body" class="khata-body">
           <div class="khata-loading retro-card" id="khata-loading" hidden>
-            <p class="ui-heading">Fetching Signed Practical Pages...</p>
+            <p class="ui-heading" id="khata-loading-msg">Loading Practical Pages...</p>
           </div>
 
-          <!-- Written Pages Notebook Layout (Desktop: Notebook + Taped Figure Sticker) -->
+          <!-- Written Pages Notebook Layout -->
           <div class="khata-notebook-layout" id="khata-notebook-layout">
             <div class="notebook-panel retro-card">
               <div class="notebook-rings" aria-hidden="true">
                 <span></span><span></span><span></span><span></span><span></span><span></span>
               </div>
               <div class="notebook-topbar">
-                <span class="retro-badge badge-yellow" id="nb-page-badge">PAGE 01</span>
-                <span class="nb-page-caption" id="nb-page-caption">Aim &amp; Apparatus</span>
-                <button type="button" id="nb-open-lightbox-btn" class="arcade-btn arcade-btn-small">
-                  ZOOM ⤢
-                </button>
+                <div class="khata-compact-nav">
+                  <button type="button" id="khata-back-stages-btn" class="arcade-btn arcade-btn-back arcade-btn-small">
+                    ← PAPERS
+                  </button>
+                  <button type="button" id="khata-back-subjects-btn" class="arcade-btn arcade-btn-secondary arcade-btn-small">
+                    SUBJECTS
+                  </button>
+                  <button type="button" id="khata-toggle-figures-btn" class="arcade-btn arcade-btn-small" hidden>
+                    FIGURES (<span id="count-figures">0</span>)
+                  </button>
+                </div>
+                <div class="nb-topbar-right">
+                  <span class="retro-badge badge-yellow" id="nb-page-badge">PAGE 01</span>
+                  <span class="nb-page-caption" id="nb-page-caption">Page 01</span>
+                  <button type="button" id="nb-open-lightbox-btn" class="arcade-btn arcade-btn-small">
+                    ZOOM ⤢
+                  </button>
+                </div>
               </div>
 
-              <!-- Clean Reading Frame (NO decorative folk patterns overlaid on pages!) -->
+              <!-- Clean Reading Frame -->
               <div class="notebook-frame" id="notebook-frame">
+                <div class="nb-page-skeleton" id="nb-page-skeleton" hidden aria-live="polite">
+                  <span class="nb-skeleton-spinner" aria-hidden="true"></span>
+                  <span class="nb-skeleton-label" id="nb-skeleton-label">LOADING PAGE...</span>
+                </div>
+                <div class="nb-page-error" id="nb-page-error" hidden>
+                  <p class="nb-error-text">Page failed to load on slow connection.</p>
+                  <button type="button" id="nb-retry-btn" class="arcade-btn arcade-btn-primary arcade-btn-small">RETRY PAGE ↻</button>
+                </div>
                 <div class="notebook-page-stage" id="notebook-page-stage">
                   <img
                     id="notebook-page-img"
                     class="protected-img"
                     src=""
                     alt="Written practical page"
-                    loading="lazy"
+                    decoding="async"
+                    fetchpriority="high"
                     draggable="false"
                   />
                   <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
@@ -344,14 +320,14 @@
                   <span class="nb-counter" id="nb-counter">1 / 2</span>
                   <select id="nb-page-select" class="nb-page-select" aria-label="Jump to practical page"></select>
                 </div>
-                <button type="button" id="nb-next-btn" class="arcade-btn arcade-btn-secondary">
+                <button type="button" id="nb-next-btn" class="arcade-btn arcade-btn-primary">
                   NEXT PAGE ▶
                 </button>
               </div>
             </div>
 
             <!-- Desktop Taped Figure Sticker -->
-            <aside class="taped-figure-aside" id="taped-figure-aside">
+            <aside class="taped-figure-aside" id="taped-figure-aside" hidden>
               <div class="taped-sticker-card" id="taped-sticker-card" role="button" tabindex="0">
                 <span class="tape-strip tape-top-left" aria-hidden="true"></span>
                 <span class="tape-strip tape-top-right" aria-hidden="true"></span>
@@ -366,6 +342,7 @@
                     src=""
                     alt="Related practical diagram"
                     loading="lazy"
+                    decoding="async"
                     draggable="false"
                   />
                   <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
@@ -375,7 +352,12 @@
             </aside>
           </div>
 
-          <!-- HD Figures Grid -->
+          <!-- HD Figures Grid (Shown only if figureCount > 0 and toggled) -->
+          <div class="figures-bar" id="figures-bar" hidden>
+            <button type="button" id="back-to-pages-btn" class="arcade-btn arcade-btn-back arcade-btn-small">
+              ← BACK TO WRITTEN PAGES
+            </button>
+          </div>
           <div class="practical-grid" id="figures-grid" hidden></div>
 
           <!-- Khata Action Footer -->
@@ -497,8 +479,8 @@
     </div>
   </div>
 
-  <script src="config.js"></script>
-  <script src="practicals-data.js"></script>
-  <script src="app.js"></script>
+  <script defer src="config.js"></script>
+  <script defer src="practicals-data.js"></script>
+  <script defer src="app.js"></script>
 </body>
 </html>
