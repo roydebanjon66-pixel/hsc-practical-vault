@@ -979,7 +979,13 @@
   function preloadUrl(src) {
     if (!src) return null;
     const existing = state.preloadedImages.get(src);
-    if (existing) return existing;
+    if (existing) {
+      if (existing.complete && existing.naturalWidth === 0) {
+        state.preloadedImages.delete(src);
+      } else {
+        return existing;
+      }
+    }
     const img = new Image();
     img.decoding = 'async';
     img.src = src;
@@ -988,7 +994,7 @@
   }
 
   function preloadAdjacentPages(items, centerIdx) {
-    [centerIdx + 1, centerIdx + 2, centerIdx - 1].forEach((i) => {
+    [centerIdx + 1, centerIdx - 1].forEach((i) => {
       if (i >= 0 && i < items.length && items[i]?.src) {
         preloadUrl(items[i].src);
       }
@@ -1101,59 +1107,83 @@
         nbCounter.textContent = `${idx + 1} / ${textItems.length}`;
         notebookPageImg.alt = `${page.label} — ${page.title}`;
 
-        const cachedImg = preloadUrl(page.src);
-        const alreadyReady = Boolean(cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0);
-
-        if (nbPageError) nbPageError.hidden = true;
-
-        const showLoadedImage = () => {
-          if (seq !== state.pageRenderSeq) return;
+        if (!page.src) {
           if (nbPageSkeleton) nbPageSkeleton.hidden = true;
-          if (nbPageError) nbPageError.hidden = true;
-          notebookPageStage.hidden = false;
-          notebookPageImg.src = page.src;
-          if (direction !== 0 && !prefersReducedMotion()) {
-            const cls = direction < 0 ? 'is-flipping-back' : 'is-flipping';
-            notebookPageStage.classList.add(cls);
-            requestAnimationFrame(() => {
-              requestAnimationFrame(() => {
-                notebookPageStage.classList.remove('is-flipping', 'is-flipping-back');
-              });
-            });
-          } else {
-            notebookPageStage.classList.remove('is-flipping', 'is-flipping-back');
-          }
-          preloadAdjacentPages(textItems, idx);
-        };
-
-        if (alreadyReady) {
-          showLoadedImage();
-        } else {
-          // Show clean loading skeleton immediately while slow mobile network fetches
-          if (nbSkeletonLabel) nbSkeletonLabel.textContent = `LOADING ${page.label.toUpperCase()}...`;
-          if (nbPageSkeleton) nbPageSkeleton.hidden = false;
           notebookPageStage.hidden = true;
+          if (nbPageError) nbPageError.hidden = false;
+        } else {
+          const existing = state.preloadedImages.get(page.src);
+          const alreadyReady = Boolean(existing && existing.complete && existing.naturalWidth > 0);
 
-          const loader = cachedImg || new Image();
-          let retriedRefresh = false;
+          if (nbPageError) nbPageError.hidden = true;
 
-          loader.onload = () => {
-            showLoadedImage();
-          };
-          loader.onerror = async () => {
+          const showLoadedImage = () => {
             if (seq !== state.pageRenderSeq) return;
-            if (!retriedRefresh) {
-              retriedRefresh = true;
-              const refreshed = await refreshExpiredPracticalImages();
-              if (refreshed && seq === state.pageRenderSeq) return;
-            }
             if (nbPageSkeleton) nbPageSkeleton.hidden = true;
-            notebookPageStage.hidden = true;
-            if (nbPageError) nbPageError.hidden = false;
+            if (nbPageError) nbPageError.hidden = true;
+            notebookPageStage.hidden = false;
+            notebookPageImg.src = page.src;
+            if (direction !== 0 && !prefersReducedMotion()) {
+              const cls = direction < 0 ? 'is-flipping-back' : 'is-flipping';
+              notebookPageStage.classList.add(cls);
+              requestAnimationFrame(() => {
+                requestAnimationFrame(() => {
+                  notebookPageStage.classList.remove('is-flipping', 'is-flipping-back');
+                });
+              });
+            } else {
+              notebookPageStage.classList.remove('is-flipping', 'is-flipping-back');
+            }
+            preloadAdjacentPages(textItems, idx);
           };
 
-          if (loader.src !== page.src) loader.src = page.src;
-          preloadAdjacentPages(textItems, idx);
+          if (alreadyReady) {
+            showLoadedImage();
+          } else {
+            // Show clean loading skeleton immediately while slow mobile network fetches
+            if (nbSkeletonLabel) nbSkeletonLabel.textContent = `LOADING ${page.label.toUpperCase()}...`;
+            if (nbPageSkeleton) nbPageSkeleton.hidden = false;
+            notebookPageStage.hidden = true;
+
+            // Always attach handlers BEFORE setting src on a fresh Image so load/error can never be missed
+            const loader = new Image();
+            loader.decoding = 'async';
+            let settled = false;
+            const timeoutId = window.setTimeout(() => {
+              if (settled || seq !== state.pageRenderSeq) return;
+              settled = true;
+              if (nbPageSkeleton) nbPageSkeleton.hidden = true;
+              notebookPageStage.hidden = true;
+              if (nbPageError) nbPageError.hidden = false;
+            }, 12000);
+
+            loader.onload = () => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeoutId);
+              state.preloadedImages.set(page.src, loader);
+              showLoadedImage();
+            };
+
+            loader.onerror = async () => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeoutId);
+              state.preloadedImages.delete(page.src);
+              if (seq !== state.pageRenderSeq) return;
+              if (!state.pageRefreshTried) {
+                state.pageRefreshTried = true;
+                const refreshed = await refreshExpiredPracticalImages();
+                if (refreshed && seq === state.pageRenderSeq) return;
+              }
+              if (nbPageSkeleton) nbPageSkeleton.hidden = true;
+              notebookPageStage.hidden = true;
+              if (nbPageError) nbPageError.hidden = false;
+            };
+
+            loader.src = page.src;
+            preloadAdjacentPages(textItems, idx);
+          }
         }
       }
 
@@ -1234,6 +1264,7 @@
     if (clamped === state.currentPageIndex) return;
     const direction = clamped > state.currentPageIndex ? 1 : -1;
     state.currentPageIndex = clamped;
+    state.pageRefreshTried = false;
     playSfx('flip');
     renderKhataContent(direction);
   }
