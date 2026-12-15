@@ -239,6 +239,7 @@
     currentPageIndex: 0,
     currentPageCount: 0,
     pageRenderSeq: 0,
+    historyDepth: 0,
     signedCache: new Map(),
     preloadedImages: new Map(),
     activeTransitionTimer: null,
@@ -309,6 +310,54 @@
         ? `PLAYER: ${state.buyerName.toUpperCase()}`
         : 'PLAYER READY';
     }
+  }
+
+  function pushRoute(hash, routeState) {
+    if (window.location.hash === hash && window.history.state?.view === routeState.view) return;
+    window.history.pushState(routeState, '', hash);
+    state.historyDepth += 1;
+  }
+
+  function replaceRoute(hash, routeState) {
+    window.history.replaceState(routeState, '', hash);
+  }
+
+  function clearRouteHash() {
+    state.historyDepth = 0;
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  }
+
+  function parseHashRoute() {
+    const raw = (window.location.hash || '').replace(/^#/, '');
+    if (!raw || raw === 'subjects') return { view: 'subjects' };
+    const parts = raw.split('/').map((p) => decodeURIComponent(p));
+    if (parts[0] === 'stage' && parts[1]) {
+      return { view: 'stage', subjectId: parts[1] };
+    }
+    if ((parts[0] === 'khata' || parts[0] === 'lightbox') && parts[1] && parts[2] && parts[3]) {
+      return { view: parts[0], subjectId: parts[1], paperId: parts[2], practicalId: parts[3] };
+    }
+    return { view: 'subjects' };
+  }
+
+  function restoreFromCurrentHash() {
+    const parsed = parseHashRoute();
+    const data = window.PRACTICALS_DATA || {};
+    if ((parsed.view === 'khata' || parsed.view === 'lightbox') && data[parsed.subjectId]) {
+      const prac = data[parsed.subjectId].practicals?.find(
+        (p) => p.id === parsed.practicalId && p.paper === parsed.paperId
+      );
+      if (prac) {
+        state.currentSubjectId = parsed.subjectId;
+        openKhataMode(prac.id, prac.paper, { replaceHistory: true });
+        return;
+      }
+    }
+    if (parsed.view === 'stage' && data[parsed.subjectId]) {
+      openStageMap(parsed.subjectId, { replaceHistory: true });
+      return;
+    }
+    enterDashboard({ replaceHistory: true });
   }
 
   function showView(viewEl, pillText) {
@@ -533,10 +582,11 @@
 
       if (response.ok && data.valid) {
         updateWatermarkOverlay(data.codeLast4 || state.codeLast4, data.buyerName || state.buyerName);
-        enterDashboard();
+        restoreFromCurrentHash();
       } else {
         safeStore.remove(STORAGE_TOKEN_KEY);
         safeStore.remove(STORAGE_BUYER_NAME_KEY);
+        clearRouteHash();
         resetDefaultTint();
         showView(viewGate, 'LOCKED');
         if (data.message && (data.message.includes('DEVICE MISMATCH') || data.message.includes('SESSION'))) {
@@ -598,7 +648,7 @@
           if (buyerNameInput) buyerNameInput.value = '';
           slot1.value = '';
           slot2.value = '';
-          enterDashboard();
+          enterDashboard({ replaceHistory: true });
         });
       } else {
         setGateFeedback(data.message || 'INVALID PROMO CODE!', true);
@@ -618,12 +668,19 @@
      Screen 2: Subject Select & Cartridge Transitions
      ========================================================================== */
 
-  function enterDashboard() {
+  function enterDashboard(opts = {}) {
+    if (lightboxOverlay && !lightboxOverlay.hidden) closeLightbox();
+    if (transitionOverlay) transitionOverlay.hidden = true;
     resetDefaultTint();
-    consoleInsertedCart.textContent = 'READY';
-    consoleDock.classList.remove('is-inserting');
+    if (consoleInsertedCart) consoleInsertedCart.textContent = 'READY';
+    if (consoleDock) consoleDock.classList.remove('is-inserting');
     renderSubjectCards();
     showView(viewDashboard, 'UNLOCKED');
+    if (!opts.fromHistory) {
+      const route = { view: 'subjects' };
+      if (opts.replaceHistory) replaceRoute('#subjects', route);
+      else pushRoute('#subjects', route);
+    }
   }
 
   function renderSubjectCards() {
@@ -794,7 +851,7 @@
     playSfx('cartridge');
     setSubjectTint(subject.accentPrimary, subject.accentSecondary);
 
-    consoleInsertedCart.textContent = `${subject.cartridgeCode}: ${subject.nameEn}`;
+    if (consoleInsertedCart) consoleInsertedCart.textContent = `${subject.cartridgeCode}: ${subject.nameEn}`;
     state.progress.visitedSubjects[subjectId] = true;
     saveProgress(state.progress);
 
@@ -817,9 +874,12 @@
     );
   }
 
-  function openStageMap(subjectId) {
+  function openStageMap(subjectId, opts = {}) {
     const subject = window.PRACTICALS_DATA[subjectId];
     if (!subject) return;
+
+    if (lightboxOverlay && !lightboxOverlay.hidden) closeLightbox();
+    if (transitionOverlay) transitionOverlay.hidden = true;
 
     state.currentSubjectId = subjectId;
     setSubjectTint(subject.accentPrimary, subject.accentSecondary);
@@ -829,6 +889,12 @@
 
     renderStageMap();
     showView(viewStages, `${subject.nameEn}`);
+    if (!opts.fromHistory) {
+      const route = { view: 'stage', subjectId };
+      const hash = `#stage/${encodeURIComponent(subjectId)}`;
+      if (opts.replaceHistory) replaceRoute(hash, route);
+      else pushRoute(hash, route);
+    }
   }
 
   function renderStageMap() {
@@ -890,6 +956,7 @@
       const errData = await response.json().catch(() => ({}));
       safeStore.remove(STORAGE_TOKEN_KEY);
       safeStore.remove(STORAGE_BUYER_NAME_KEY);
+      clearRouteHash();
       showView(viewGate, 'LOCKED');
       setGateFeedback(errData.message || 'SESSION EXPIRED OR RESET. PLEASE ENTER CODE AGAIN.', true);
       throw new Error('Unauthorized');
@@ -938,10 +1005,13 @@
     });
   }
 
-  async function openKhataMode(practicalId, paperId = state.currentPaperId) {
+  async function openKhataMode(practicalId, paperId = state.currentPaperId, opts = {}) {
     const subject = window.PRACTICALS_DATA[state.currentSubjectId];
     const prac = subject?.practicals.find((p) => p.id === practicalId && p.paper === paperId);
     if (!subject || !prac) return;
+
+    if (lightboxOverlay && !lightboxOverlay.hidden) closeLightbox();
+    if (transitionOverlay) transitionOverlay.hidden = true;
 
     state.currentPaperId = prac.paper;
     state.currentPracticalId = practicalId;
@@ -956,6 +1026,13 @@
     updateKhataDoneButton();
     updateKhataTabButtons();
     showView(viewKhata, `${subject.nameEn} // ${prac.stageNo}`);
+
+    if (!opts.fromHistory) {
+      const route = { view: 'khata', subjectId: subject.id, paperId: prac.paper, practicalId: prac.id };
+      const hash = `#khata/${encodeURIComponent(subject.id)}/${encodeURIComponent(prac.paper)}/${encodeURIComponent(prac.id)}`;
+      if (opts.replaceHistory) replaceRoute(hash, route);
+      else pushRoute(hash, route);
+    }
 
     khataLoading.hidden = false;
     if (khataLoadingMsg) khataLoadingMsg.textContent = 'Loading Practical Pages...';
@@ -1215,7 +1292,7 @@
      Screen 5: Lightbox (Zoom, Pinch, Swipe, Controlled Download Toggle)
      ========================================================================== */
 
-  function openLightbox(items, index) {
+  function openLightbox(items, index, opts = {}) {
     state.lightbox.items = items;
     state.lightbox.index = index;
     lbDownload.hidden = !Boolean(CONFIG.downloadsEnabled);
@@ -1223,6 +1300,16 @@
     renderLightboxItem();
     lightboxOverlay.hidden = false;
     document.body.style.overflow = 'hidden';
+    if (!opts.fromHistory && state.currentSubjectId && state.currentPaperId && state.currentPracticalId) {
+      const route = {
+        view: 'lightbox',
+        subjectId: state.currentSubjectId,
+        paperId: state.currentPaperId,
+        practicalId: state.currentPracticalId
+      };
+      const hash = `#lightbox/${encodeURIComponent(state.currentSubjectId)}/${encodeURIComponent(state.currentPaperId)}/${encodeURIComponent(state.currentPracticalId)}`;
+      pushRoute(hash, route);
+    }
   }
 
   function closeLightbox() {
@@ -1230,6 +1317,20 @@
     document.body.style.overflow = '';
     state.lightbox.isDragging = false;
     lightboxStage.classList.remove('is-dragging');
+  }
+
+  function requestCloseLightbox() {
+    if (window.history.state?.view === 'lightbox' && state.historyDepth > 0) {
+      window.history.back();
+      return;
+    }
+    closeLightbox();
+    if (window.location.hash.startsWith('#lightbox/') && state.currentSubjectId && state.currentPaperId && state.currentPracticalId) {
+      replaceRoute(
+        `#khata/${encodeURIComponent(state.currentSubjectId)}/${encodeURIComponent(state.currentPaperId)}/${encodeURIComponent(state.currentPracticalId)}`,
+        { view: 'khata', subjectId: state.currentSubjectId, paperId: state.currentPaperId, practicalId: state.currentPracticalId }
+      );
+    }
   }
 
   function renderLightboxItem() {
@@ -1313,18 +1414,13 @@
      Screen 6: Lab-Bot Mascot
      ========================================================================== */
 
-  function syncLabBotVisibility(isUnlockedView) {
-    const dismissed = safeStore.get(STORAGE_BOT_DISMISSED_KEY) === '1';
-    if (!isUnlockedView) {
-      labBotWidget.hidden = true;
-      labBotRestore.hidden = true;
-      return;
-    }
-    labBotWidget.hidden = dismissed;
-    labBotRestore.hidden = !dismissed;
+  function syncLabBotVisibility() {
+    if (labBotWidget) labBotWidget.hidden = true;
+    if (labBotRestore) labBotRestore.hidden = true;
   }
 
   function cycleLabBotTip() {
+    if (!labBotTip) return;
     state.botTipIndex = (state.botTipIndex + 1) % LAB_BOT_TIPS.length;
     labBotTip.textContent = LAB_BOT_TIPS[state.botTipIndex];
   }
@@ -1354,15 +1450,29 @@
       safeStore.remove(STORAGE_TOKEN_KEY);
       safeStore.remove(STORAGE_LAST4_KEY);
       safeStore.remove(STORAGE_BUYER_NAME_KEY);
+      if (lightboxOverlay && !lightboxOverlay.hidden) closeLightbox();
+      clearRouteHash();
       resetDefaultTint();
       setGateFeedback('', false);
       showView(viewGate, 'LOCKED');
     });
 
     transitionSkipBtn.addEventListener('click', finishActiveTransition);
-    stagesBackBtn.addEventListener('click', enterDashboard);
-    khataBackSubjectsBtn.addEventListener('click', enterDashboard);
-    khataBackStagesBtn.addEventListener('click', () => openStageMap(state.currentSubjectId));
+    stagesBackBtn.addEventListener('click', () => {
+      if (state.historyDepth > 0 && window.history.state?.view === 'stage') {
+        window.history.back();
+      } else {
+        enterDashboard();
+      }
+    });
+    khataBackSubjectsBtn.addEventListener('click', () => enterDashboard());
+    khataBackStagesBtn.addEventListener('click', () => {
+      if (state.historyDepth > 0 && window.history.state?.view === 'khata') {
+        window.history.back();
+      } else {
+        openStageMap(state.currentSubjectId);
+      }
+    });
 
     khataToggleFiguresBtn?.addEventListener('click', async () => {
       state.currentTab = 'figures';
@@ -1442,13 +1552,13 @@
       updateKhataDoneButton();
     });
 
-    labBotNext.addEventListener('click', cycleLabBotTip);
-    labBotSpriteBtn.addEventListener('click', cycleLabBotTip);
-    labBotDismiss.addEventListener('click', () => {
+    labBotNext?.addEventListener('click', cycleLabBotTip);
+    labBotSpriteBtn?.addEventListener('click', cycleLabBotTip);
+    labBotDismiss?.addEventListener('click', () => {
       safeStore.set(STORAGE_BOT_DISMISSED_KEY, '1');
       syncLabBotVisibility(true);
     });
-    labBotRestore.addEventListener('click', () => {
+    labBotRestore?.addEventListener('click', () => {
       safeStore.set(STORAGE_BOT_DISMISSED_KEY, '0');
       syncLabBotVisibility(true);
     });
@@ -1459,10 +1569,64 @@
     lbDownload.addEventListener('click', downloadCurrentLightboxImage);
     lbPrev.addEventListener('click', () => stepLightbox(-1));
     lbNext.addEventListener('click', () => stepLightbox(1));
-    lbClose.addEventListener('click', closeLightbox);
+    lbClose.addEventListener('click', requestCloseLightbox);
 
     lightboxOverlay.addEventListener('click', (e) => {
-      if (e.target === lightboxOverlay) closeLightbox();
+      if (e.target === lightboxOverlay) requestCloseLightbox();
+    });
+
+    function handleHistoryNavigation(histState) {
+      if (!safeStore.get(STORAGE_TOKEN_KEY)) return;
+      if (transitionOverlay) transitionOverlay.hidden = true;
+      const target = histState && histState.view ? histState : parseHashRoute();
+
+      if (target.view !== 'lightbox' && lightboxOverlay && !lightboxOverlay.hidden) {
+        closeLightbox();
+      }
+
+      if (target.view === 'lightbox') {
+        // Restore khata underneath if lightbox items exist, otherwise settle safely on khata
+        if (state.lightbox.items.length > 0 && state.currentPracticalId === target.practicalId) {
+          openLightbox(state.lightbox.items, state.lightbox.index, { fromHistory: true });
+        } else if (target.subjectId && target.paperId && target.practicalId) {
+          state.currentSubjectId = target.subjectId;
+          openKhataMode(target.practicalId, target.paperId, { fromHistory: true, replaceHistory: true });
+        } else {
+          enterDashboard({ fromHistory: true });
+        }
+        return;
+      }
+
+      if (target.view === 'khata' && target.subjectId && target.paperId && target.practicalId) {
+        if (
+          viewKhata &&
+          !viewKhata.hidden &&
+          state.currentSubjectId === target.subjectId &&
+          state.currentPaperId === target.paperId &&
+          state.currentPracticalId === target.practicalId
+        ) {
+          return;
+        }
+        state.currentSubjectId = target.subjectId;
+        openKhataMode(target.practicalId, target.paperId, { fromHistory: true });
+        return;
+      }
+
+      if (target.view === 'stage' && target.subjectId) {
+        openStageMap(target.subjectId, { fromHistory: true });
+        return;
+      }
+
+      enterDashboard({ fromHistory: true });
+    }
+
+    window.addEventListener('popstate', (e) => {
+      state.historyDepth = Math.max(0, state.historyDepth - 1);
+      handleHistoryNavigation(e.state);
+    });
+
+    window.addEventListener('hashchange', () => {
+      handleHistoryNavigation(window.history.state);
     });
 
     lightboxStage.addEventListener('wheel', (e) => {
@@ -1554,7 +1718,7 @@
 
     document.addEventListener('keydown', (e) => {
       if (!lightboxOverlay.hidden) {
-        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'Escape') requestCloseLightbox();
         else if (e.key === 'ArrowRight') stepLightbox(1);
         else if (e.key === 'ArrowLeft') stepLightbox(-1);
         else if (e.key === '+' || e.key === '=') adjustZoom(0.25);
