@@ -1,0 +1,20 @@
+{
+  "name": "hsc-2027-practical-vault",
+  "version": "1.0.0",
+  "description": "HSC 2027 Science Practical Vault — Zero-Budget GitHub Pages + Supabase Edge Functions & Private Storage.",
+  "private": true,
+  "scripts": {
+    "preview": "node scripts/dev-preview.js",
+    "sync-content": "node scripts/sync-content.js",
+    "generate-codes": "node scripts/generate-codes.js",
+    "reset-code": "node scripts/reset-code.js",
+    "upload-samples": "node scripts/upload-samples.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1",
+    "dotenv": "^16.4.7"
+  },
+  "engines": {
+    "node": ">=18.x"
+  }
+}

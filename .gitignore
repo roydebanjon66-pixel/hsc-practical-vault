@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+.env
+.env.local
+.env.*.local
+
+# Generated promo code exports (keep secret — never commit!)
+200-promo-codes.csv
+200-promo-codes.txt
+
+# Local paid practical content folders (stored in private Supabase Storage bucket)
+local-content/
+private-content/
+
+# Vercel & OS artifacts
+.vercel/
+.DS_Store
+Thumbs.db
+
+# Supabase CLI local temp cache
+supabase/.temp/

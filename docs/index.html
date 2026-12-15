@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSC 2027 Science Practical Vault // HSC_PRACTICAL_VAULT.EXE</title>
+  <meta name="description" content="Cozy retro OS & neo-brutalist HSC 2027 Science Practical Vault with single-use promo unlock, khata notebook mode, HD figures, and viva boss battles." />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;500;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Subtle CRT Scanlines Overlay -->
+  <div class="crt-scanlines" aria-hidden="true"></div>
+
+  <!-- Retro Confetti Layer -->
+  <div class="confetti-layer" id="confetti-layer" aria-hidden="true"></div>
+
+  <!-- CRT Power-On & Flat Vault Door Unlock Layer -->
+  <div class="vault-unlock-fx" id="vault-unlock-fx" hidden aria-hidden="true">
+    <div class="crt-power-beam"></div>
+    <div class="vault-door vault-door-left">
+      <span class="vault-door-label">VAULT</span>
+    </div>
+    <div class="vault-door vault-door-right">
+      <span class="vault-door-label">2027</span>
+    </div>
+  </div>
+
+  <!-- Main Pastel-Retro OS Workspace with Layered Backdrop Windows -->
+  <div class="os-shell">
+    <div class="workspace-stack">
+      <div class="backdrop-layer backdrop-layer-lavender" aria-hidden="true"></div>
+      <div class="backdrop-layer backdrop-layer-mint" aria-hidden="true"></div>
+      <main class="os-window" id="os-window">
+      <!-- Top Retro OS Title Bar -->
+      <header class="os-titlebar">
+        <div class="os-titlebar-left">
+          <span class="os-exe-icon" aria-hidden="true">▣</span>
+          <h1 class="os-exe-name">HSC_PRACTICAL_VAULT.EXE</h1>
+          <span class="os-status-pill" id="os-status-pill">BOOTING...</span>
+        </div>
+        <div class="os-titlebar-right">
+          <button type="button" id="sfx-toggle-btn" class="os-sfx-btn" aria-pressed="true" title="Toggle 8-bit arcade sound effects">
+            ♪ SFX: ON
+          </button>
+          <div class="os-window-controls" aria-hidden="true">
+            <span class="win-btn win-min">_</span>
+            <span class="win-btn win-max">□</span>
+            <span class="win-btn win-close">X</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- Top Marquee Ticker -->
+      <div class="marquee-bar" role="region" aria-label="Vault Highlights">
+        <div class="marquee-track">
+          <span class="marquee-item">★ TEACHER VERIFIED PRACTICALS ★ CLEAR HANDWRITING ★ SEPARATE HD FIGURES ★ HSC 2027 SPECIAL ★</span>
+          <span class="marquee-item" aria-hidden="true">★ TEACHER VERIFIED PRACTICALS ★ CLEAR HANDWRITING ★ SEPARATE HD FIGURES ★ HSC 2027 SPECIAL ★</span>
+        </div>
+      </div>
+
+      <!-- View 0: Boot / Session Check -->
+      <section class="view-section active" id="view-boot" aria-live="polite">
+        <div class="boot-card retro-card">
+          <span class="retro-badge badge-cyan">SYSTEM CHECK</span>
+          <h2 class="ui-heading">Initializing Practical Vault...</h2>
+          <p class="bn-subtext">আপনার সেশন যাচাই করা হচ্ছে, অনুগ্রহ করে অপেক্ষা করুন...</p>
+          <div class="pixel-progress-track">
+            <div class="pixel-progress-fill boot-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 1: Insert-Coin Unlock (Arcade Slots + Decorative Cubist-Mandala Banner) -->
+      <section class="view-section" id="view-gate" hidden>
+        <div class="gate-layout">
+          <div class="gate-card retro-card" id="gate-card">
+            <div class="folk-banner">
+              <div class="folk-banner-text">
+                <div class="gate-header-row">
+                  <span class="retro-badge badge-yellow">INSERT COIN // ACCESS_GATE</span>
+                  <span class="retro-badge badge-cyan">HSC 2027 SPECIAL</span>
+                </div>
+                <h2 class="gate-title">Unlock Your Science Practical Vault</h2>
+                <p class="gate-subtitle bn-text">
+                  আপনার সিঙ্গেল-ইউজ প্রোমো কোডটি পেস্ট বা টাইপ করে ভল্ট আনলক করুন।
+                </p>
+              </div>
+              <!-- Original Cubist-Mandala Geometric Folk-Art SVG Emblem (decorative header only) -->
+              <svg class="cubist-mandala" width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">
+                <rect x="2" y="2" width="80" height="80" fill="#C4B5FD" stroke="#141414" stroke-width="2.5" />
+                <polygon points="42,6 78,42 42,78 6,42" fill="#99F6E4" stroke="#141414" stroke-width="2.5" />
+                <rect x="22" y="22" width="40" height="40" fill="#FFFDF9" stroke="#141414" stroke-width="2.5" />
+                <circle cx="42" cy="42" r="14" fill="#F9A8D4" stroke="#141414" stroke-width="2.5" />
+                <polygon points="42,32 52,42 42,52 32,42" fill="#BAE6FD" stroke="#141414" stroke-width="2" />
+              </svg>
+            </div>
+
+            <form id="promo-form" class="promo-form" autocomplete="off" novalidate>
+              <div class="player-name-field">
+                <label for="buyer-name-input" class="promo-label">
+                  PLAYER NAME <span class="label-hint">(NO PHONE NEEDED • APPEARS ON YOUR VAULT BADGE)</span>
+                </label>
+                <input
+                  type="text"
+                  id="buyer-name-input"
+                  class="player-name-input"
+                  maxlength="40"
+                  placeholder="Enter your name (e.g. Arafat Rahman)"
+                  autocomplete="name"
+                  required
+                />
+              </div>
+
+              <label for="slot-1" class="promo-label">
+                PROMO CODE SLOTS <span class="label-hint">(E.G. ROY-GPA5-XXXX OR ROY-MAGGI-XXXX)</span>
+              </label>
+
+              <div class="arcade-slots-row">
+                <span class="slot-prefix" aria-hidden="true">ROY</span>
+                <span class="slot-dash" aria-hidden="true">-</span>
+                <input
+                  type="text"
+                  id="slot-1"
+                  class="arcade-slot-input arcade-slot-word"
+                  maxlength="6"
+                  placeholder="WORD"
+                  aria-label="Promo code word or first 4-6 characters"
+                  spellcheck="false"
+                  autocapitalize="characters"
+                  autocomplete="off"
+                />
+                <span class="slot-dash" aria-hidden="true">-</span>
+                <input
+                  type="text"
+                  id="slot-2"
+                  class="arcade-slot-input"
+                  maxlength="4"
+                  placeholder="XXXX"
+                  aria-label="Promo code last 4 characters"
+                  spellcheck="false"
+                  autocapitalize="characters"
+                  autocomplete="off"
+                />
+              </div>
+
+              <div class="gate-actions-row">
+                <button type="submit" id="unlock-btn" class="arcade-btn arcade-btn-primary">
+                  <span class="btn-label">INSERT COIN &amp; UNLOCK ▶</span>
+                </button>
+              </div>
+
+              <div class="gate-feedback" id="gate-feedback" role="alert" aria-live="assertive"></div>
+            </form>
+
+            <div class="gate-info-grid">
+              <div class="gate-info-box">
+                <span class="retro-badge badge-purple info-badge">01 // SINGLE-USE</span>
+                <p>Paste your full code into any slot. It locks securely to this browser.</p>
+              </div>
+              <div class="gate-info-box">
+                <span class="retro-badge badge-cyan info-badge">02 // 5 SUBJECTS</span>
+                <p>Chemistry, Physics, Biology, Higher Math &amp; ICT practicals with XP stages.</p>
+              </div>
+              <div class="gate-info-box">
+                <span class="retro-badge badge-green info-badge">03 // KHATA + VIVA</span>
+                <p>Notebook pages, separate HD figures, and 5-question Viva Boss Battles.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- View 2: Subject Select (5 Folder-Tab / Cartridge Cards + Pixel Console) -->
+      <section class="view-section" id="view-dashboard" hidden>
+        <div class="dashboard-topbar folk-strip-header">
+          <div class="dashboard-heading-wrap">
+            <span class="retro-badge badge-green">VAULT UNLOCKED // <span id="player-name-badge">PLAYER READY</span></span>
+            <h2 class="section-title">Select Subject Cartridge</h2>
+            <p class="section-subtitle bn-text">
+              যেকোনো একটি বিষয় নির্বাচন করে প্র্যাকটিক্যাল স্টেজ শুরু করুন
+            </p>
+          </div>
+
+          <div class="dashboard-actions">
+            <!-- Geometric Folk-Art Strip Accent -->
+            <svg class="folk-motif-mini" width="72" height="36" viewBox="0 0 72 36" aria-hidden="true">
+              <rect x="1" y="1" width="70" height="34" fill="#FFFDF9" stroke="#141414" stroke-width="2" />
+              <polygon points="18,4 32,18 18,32 4,18" fill="#99F6E4" stroke="#141414" stroke-width="2" />
+              <circle cx="36" cy="18" r="9" fill="#BAE6FD" stroke="#141414" stroke-width="2" />
+              <polygon points="54,4 68,18 54,32 40,18" fill="#F9A8D4" stroke="#141414" stroke-width="2" />
+            </svg>
+            <button type="button" id="lock-vault-btn" class="arcade-btn arcade-btn-danger-outline">
+              RESET SESSION
+            </button>
+          </div>
+        </div>
+
+        <!-- Flat Pixel Console Dock -->
+        <div class="console-dock" id="console-dock" aria-hidden="true">
+          <div class="console-slot-label">CONSOLE SLOT // TAP CARTRIDGE TO INSERT</div>
+          <div class="console-cart-bay">
+            <div class="console-inserted-cart" id="console-inserted-cart">READY</div>
+          </div>
+        </div>
+
+        <div class="cartridge-grid" id="cartridge-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <!-- View 3: Subject Stage Map -->
+      <section class="view-section" id="view-stages" hidden>
+        <div class="stage-header retro-card">
+          <div class="stage-header-top">
+            <button type="button" id="stages-back-btn" class="arcade-btn arcade-btn-back">
+              ← BACK TO SUBJECTS
+            </button>
+            <div class="viewer-subject-meta">
+              <span class="retro-badge viewer-cart-badge" id="stage-cart-badge">CART-01</span>
+              <h2 class="viewer-subject-title" id="stage-subject-title">CHEMISTRY</h2>
+            </div>
+          </div>
+
+          <div class="xp-panel">
+            <div class="xp-panel-head">
+              <span class="xp-label">SUBJECT XP</span>
+              <span class="xp-readout" id="stage-xp-readout">0 / 200 XP • 0/2 STAGES CLEARED</span>
+            </div>
+            <div class="pixel-progress-track">
+              <div class="pixel-progress-fill xp-fill" id="stage-xp-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="paper-sections" id="paper-sections">
+          <!-- Populated dynamically: 1st Paper on top, 2nd Paper below -->
+        </div>
+      </section>
+
+      <!-- View 4: Khata Mode (Written Pages Notebook + HD Figures + Taped Sticker) -->
+      <section class="view-section" id="view-khata" hidden>
+        <div class="viewer-header retro-card">
+          <div class="viewer-header-left">
+            <div class="khata-nav-btns">
+              <button type="button" id="khata-back-subjects-btn" class="arcade-btn arcade-btn-back">
+                ← BACK TO SUBJECTS
+              </button>
+              <button type="button" id="khata-back-stages-btn" class="arcade-btn arcade-btn-secondary">
+                STAGE MAP
+              </button>
+            </div>
+            <div class="viewer-subject-meta">
+              <span class="retro-badge viewer-cart-badge" id="khata-stage-badge">STAGE 01</span>
+              <h2 class="viewer-subject-title" id="khata-title">Practical Title</h2>
+            </div>
+          </div>
+
+          <div class="viewer-tabs" role="tablist" aria-label="Khata Mode Tabs">
+            <button
+              type="button"
+              role="tab"
+              id="tab-text"
+              class="retro-tab active"
+              aria-selected="true"
+              data-tab="text"
+            >
+              WRITTEN PAGES <span class="bn-tab">(লেখার খাতা)</span>
+              <span class="tab-count" id="count-text">0</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-figures"
+              class="retro-tab"
+              aria-selected="false"
+              data-tab="figures"
+            >
+              HD FIGURES / DIAGRAMS <span class="bn-tab">(চিত্রসমূহ)</span>
+              <span class="tab-count" id="count-figures">0</span>
+            </button>
+          </div>
+
+          <div class="khata-swipe-hint">
+            Tip: Swipe left or right on mobile to switch between Written Pages and HD Figures.
+          </div>
+        </div>
+
+        <div id="khata-body" class="khata-body">
+          <div class="khata-loading retro-card" id="khata-loading" hidden>
+            <p class="ui-heading">Fetching Signed Practical Pages...</p>
+          </div>
+
+          <!-- Written Pages Notebook Layout (Desktop: Notebook + Taped Figure Sticker) -->
+          <div class="khata-notebook-layout" id="khata-notebook-layout">
+            <div class="notebook-panel retro-card">
+              <div class="notebook-rings" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="notebook-topbar">
+                <span class="retro-badge badge-yellow" id="nb-page-badge">PAGE 01</span>
+                <span class="nb-page-caption" id="nb-page-caption">Aim &amp; Apparatus</span>
+                <button type="button" id="nb-open-lightbox-btn" class="arcade-btn arcade-btn-small">
+                  ZOOM ⤢
+                </button>
+              </div>
+
+              <!-- Clean Reading Frame (NO decorative folk patterns overlaid on pages!) -->
+              <div class="notebook-frame" id="notebook-frame">
+                <div class="notebook-page-stage" id="notebook-page-stage">
+                  <img
+                    id="notebook-page-img"
+                    class="protected-img"
+                    src=""
+                    alt="Written practical page"
+                    loading="lazy"
+                    draggable="false"
+                  />
+                  <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
+                </div>
+              </div>
+
+              <div class="notebook-controls">
+                <button type="button" id="nb-prev-btn" class="arcade-btn arcade-btn-secondary">
+                  ◀ PREV PAGE
+                </button>
+                <div class="nb-jump-group">
+                  <span class="nb-counter" id="nb-counter">1 / 2</span>
+                  <select id="nb-page-select" class="nb-page-select" aria-label="Jump to practical page"></select>
+                </div>
+                <button type="button" id="nb-next-btn" class="arcade-btn arcade-btn-secondary">
+                  NEXT PAGE ▶
+                </button>
+              </div>
+            </div>
+
+            <!-- Desktop Taped Figure Sticker -->
+            <aside class="taped-figure-aside" id="taped-figure-aside">
+              <div class="taped-sticker-card" id="taped-sticker-card" role="button" tabindex="0">
+                <span class="tape-strip tape-top-left" aria-hidden="true"></span>
+                <span class="tape-strip tape-top-right" aria-hidden="true"></span>
+                <div class="taped-header">
+                  <span class="retro-badge badge-cyan">RELATED FIGURE</span>
+                  <span class="taped-tap-label">CLICK TO ZOOM</span>
+                </div>
+                <div class="taped-img-wrap">
+                  <img
+                    id="taped-figure-img"
+                    class="protected-img"
+                    src=""
+                    alt="Related practical diagram"
+                    loading="lazy"
+                    draggable="false"
+                  />
+                  <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
+                </div>
+                <p class="taped-caption" id="taped-figure-caption">Figure 01</p>
+              </div>
+            </aside>
+          </div>
+
+          <!-- HD Figures Grid -->
+          <div class="practical-grid" id="figures-grid" hidden></div>
+
+          <!-- Khata Action Footer -->
+          <div class="khata-action-bar retro-card">
+            <button type="button" id="khata-done-btn" class="arcade-btn arcade-btn-primary">
+              DONE WRITING ✓
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Footer Status Bar -->
+      <footer class="os-footer">
+        <span>MEM: 640K OK</span>
+        <span>•</span>
+        <span>HSC 2027 SCIENCE PRACTICAL VAULT</span>
+        <span>•</span>
+        <span class="bn-inline">রয় এডুকেশন আর্কাইভ</span>
+      </footer>
+      </main>
+    </div>
+  </div>
+
+  <!-- Lab-Bot Mascot (Dismissible Pixel Robot with Bangla Tips) -->
+  <aside class="lab-bot-widget" id="lab-bot-widget" aria-live="polite" hidden>
+    <div class="lab-bot-bubble">
+      <button type="button" id="lab-bot-dismiss" class="lab-bot-close" aria-label="Dismiss Lab-bot tip">✕</button>
+      <p class="lab-bot-name">LAB-BOT v2.7</p>
+      <p class="lab-bot-tip bn-text" id="lab-bot-tip">চিত্রে label দিতে ভুলো না!</p>
+      <button type="button" id="lab-bot-next" class="lab-bot-next-btn">NEXT TIP ▶</button>
+    </div>
+    <button type="button" id="lab-bot-sprite-btn" class="lab-bot-sprite" aria-label="Show next Bangla practical tip">
+      <svg width="44" height="44" viewBox="0 0 16 16" shape-rendering="crispEdges">
+        <rect x="7" y="1" width="2" height="2" fill="#FF4D6D" />
+        <rect x="3" y="3" width="10" height="8" fill="#00C2D1" />
+        <rect x="4" y="4" width="8" height="6" fill="#FFFDF7" />
+        <rect x="5" y="6" width="2" height="2" fill="#141414" />
+        <rect x="9" y="6" width="2" height="2" fill="#141414" />
+        <rect x="5" y="11" width="6" height="4" fill="#FFD400" />
+      </svg>
+    </button>
+  </aside>
+
+  <button type="button" id="lab-bot-restore" class="lab-bot-restore" hidden>
+    🤖 LAB-BOT
+  </button>
+
+  <!-- Subject-Specific Retro Micro-Transition Overlay (0.9s first visit, 0.3s repeat, skippable) -->
+  <div class="subject-transition-overlay" id="transition-overlay" hidden aria-hidden="true">
+    <div class="transition-frame" id="transition-frame">
+      <div class="transition-header">
+        <span class="transition-cart" id="transition-cart">CART-01</span>
+        <span class="transition-subject" id="transition-subject">CHEMISTRY</span>
+        <button type="button" id="transition-skip-btn" class="arcade-btn arcade-btn-small">
+          SKIP ▶
+        </button>
+      </div>
+
+      <div class="transition-stage" id="transition-stage"></div>
+
+      <div class="transition-status-bar">
+        <p class="transition-status-text" id="transition-status-text">LOADING_MODULE...</p>
+        <div class="pixel-progress-track transition-progress-track">
+          <div class="pixel-progress-fill transition-progress-fill" id="transition-progress-fill"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Screen Lightbox (Zoom, Pinch, Swipe, Controlled Download Toggle, Watermark) -->
+  <div
+    class="lightbox-overlay"
+    id="lightbox-overlay"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="lightbox-title"
+    hidden
+  >
+    <div class="lightbox-window">
+      <div class="lightbox-toolbar">
+        <div class="lightbox-meta">
+          <span class="retro-badge lightbox-item-badge" id="lightbox-item-badge">Page 01</span>
+          <div class="lightbox-titles">
+            <h3 class="lightbox-title" id="lightbox-title">Experiment Title</h3>
+            <p class="lightbox-subtitle bn-text" id="lightbox-subtitle"></p>
+          </div>
+        </div>
+
+        <div class="lightbox-controls">
+          <button type="button" class="lb-btn" id="lb-zoom-out" title="Zoom Out (-)">-</button>
+          <span class="lb-zoom-readout" id="lb-zoom-readout">100%</span>
+          <button type="button" class="lb-btn" id="lb-zoom-in" title="Zoom In (+)">+</button>
+          <button type="button" class="lb-btn lb-btn-text" id="lb-reset" title="Reset Zoom (0)">RESET</button>
+          <button type="button" class="lb-btn lb-btn-text lb-btn-download" id="lb-download" hidden title="Download Image">⬇ SAVE</button>
+          <span class="lb-divider" aria-hidden="true"></span>
+          <button type="button" class="lb-btn lb-btn-text" id="lb-prev" title="Previous (ArrowLeft)">◀ PREV</button>
+          <button type="button" class="lb-btn lb-btn-text" id="lb-next" title="Next (ArrowRight)">NEXT ▶</button>
+          <button type="button" class="lb-btn lb-btn-close" id="lb-close" title="Close (Esc)">✕</button>
+        </div>
+      </div>
+
+      <div class="lightbox-stage" id="lightbox-stage">
+        <div class="lightbox-image-wrapper" id="lightbox-image-wrapper">
+          <img
+            id="lightbox-img"
+            class="lightbox-img protected-img"
+            src=""
+            alt=""
+            draggable="false"
+          />
+          <div class="watermark-overlay" data-watermark="true" aria-hidden="true"></div>
+        </div>
+      </div>
+
+      <div class="lightbox-footer">
+        <span id="lightbox-counter">1 / 2</span>
+        <span>[←/→] OR SWIPE • [+/-] OR PINCH ZOOM • [0] RESET • [ESC] CLOSE</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="practicals-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
